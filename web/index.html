@@ -8,7 +8,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -28,6 +27,7 @@
     </div>
     <div class="top-meta">
       <span class="chip live"><span class="pulse"></span>Live weather</span>
+      <select class="chip cur-select" id="curSelect" aria-label="Currency"><option>USD</option></select>
       <span class="chip" id="modelChip" data-icon="bot">AI</span>
       <span class="chip muted" id="updated">Loading…</span>
       <a class="btn ghost" href="/mobile" data-icon="phone" style="text-decoration:none">Phone app</a>
@@ -115,7 +115,7 @@
     </section>
 
     <footer class="foot">
-      Built with Google ADK + Gemini · Weather by Open-Meteo · Map © OpenStreetMap, © CARTO
+      Built with Google ADK + Gemini · Weather by Open-Meteo · Map data: Natural Earth
     </footer>
   </main>
 
@@ -150,8 +150,11 @@
 
   <button class="fab" id="fab" data-icon="sparkles" aria-label="Ask ReorderAI"></button>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3-array@3.2.4/dist/d3-array.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3-geo@3.1.1/dist/d3-geo.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
   <script src="icons.js"></script>
+  <script src="currency.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

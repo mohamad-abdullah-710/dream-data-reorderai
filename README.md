@@ -37,7 +37,7 @@ The agent never places orders on its own. Every purchase order is marked **AWAIT
 | Purchase order approve / reject + PO download | ✅ Done |
 | What-if simulator (stock, usage, delay) | ✅ Done |
 | AI assistant chat inside the dashboard | ✅ Done |
-| iPhone app view (`/mobile`): iOS-style app inside an iPhone frame | ✅ Done |
+| iPad / iPhone app view (`/mobile`) with English, Turkish, Arabic and light/dark mode | ✅ Done |
 | Fallback demo script (no LLM needed) | ✅ Done |
 | Forecast agent (demand forecasting) | ⏳ Planned |
 | Procurement agent + PO approval workflow | ⏳ Planned |
@@ -99,7 +99,7 @@ dream-data-reorderai/
 │   ├── __init__.py        # makes the agent loadable by ADK
 │   ├── agent.py           # inventory, tools and the agent
 │   └── .env               # your API key (NOT committed)
-├── web/                   # dashboard page (index.html) + iPhone app view (mobile.html)
+├── web/                   # dashboard (index.html) + iPad/iPhone app view (mobile.html, i18n.js)
 ├── app.py                 # dashboard server: python app.py
 ├── demo.py                # fallback demo: runs the tools without Gemini
 ├── .env.example           # template for the .env file
@@ -176,15 +176,33 @@ It opens **http://127.0.0.1:8080** in your browser. The dashboard shows:
 
 The dashboard data does not need Gemini, so it keeps working even when the free AI quota is used up. Only the chat uses Gemini.
 
-### iPhone app view
+### iPad and iPhone app view
 
 Open **http://127.0.0.1:8080/mobile** (or click **Phone app** in the dashboard, or run `python app.py --mobile`).
-It shows ReorderAI as an iOS-style app inside an iPhone Pro Max frame: splash screen, welcome screen,
-a floating tab bar (Today, Stock, Orders, Assistant), product detail sheets with the 7-day weather and
-what-if sliders, and an approve/reject confirmation for every purchase order. It follows your
-computer's light/dark mode. On a narrow (phone-sized) browser window the frame is hidden and the app
-fills the screen. Use **Replay intro** next to the
-phone to show the welcome screen again.
+It shows ReorderAI as an iOS-style app inside a device frame, on top of a live animated supply map
+(routes from every supplier to the Istanbul warehouse, colored by risk).
+
+- **iPad / iPhone switch** at the top. iPad (landscape) has a sidebar, two-column screens and
+  centered detail sheets. iPhone has a floating tab bar and bottom sheets.
+- **Screens:** Today, Stock, Orders, Assistant, plus product details with the 7-day weather and
+  what-if sliders. Every purchase order needs an Approve / Reject confirmation.
+- **Languages:** English, Turkish and Arabic (right-to-left). Use **EN / TR / ع** in the top bar or
+  the **Settings** (gear) button on the Today screen.
+- **Appearance:** Auto, Light or Dark. Use the sun/moon button in the top bar or Settings.
+- **Currency:** 16 currencies (USD, EUR, GBP, TRY, SAR, AED, QAR, KWD, EGP, JOD, IQD, MAD, INR,
+  CNY, BRL, JPY). The default is guessed from your browser's country, and you can change it in the
+  top bar or Settings. The desktop dashboard has the same picker.
+- Floating live alert cards appear next to the device when there is room.
+- On a narrow (phone-sized) browser window the frame is hidden and the app fills the screen.
+- **Replay intro** shows the splash and welcome screen again.
+
+The maps (dashboard and app) are drawn from Natural Earth country shapes, so they need no map API key.
+
+**About currencies:** all prices in the inventory are stored in US dollars, and the risk math stays in
+USD. The pages only convert the numbers they show, using live exchange rates from
+[open.er-api.com](https://open.er-api.com) (free, no key, cached for 6 hours by `app.py` at
+`GET /api/rates`). If the rate service can't be reached, built-in approximate rates are used and the
+Settings screen says so. A downloaded purchase order shows the chosen currency and the USD amount.
 
 ### Option B: ADK developer UI
 

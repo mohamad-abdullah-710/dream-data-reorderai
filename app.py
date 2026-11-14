@@ -93,6 +93,41 @@ def _forecast(product: dict) -> list:
         return []
 
 
+# ---------------------------------------------------------------
+# Exchange rates (display only). All prices in INVENTORY are in USD and all
+# risk math stays in USD; the pages only convert the numbers they show.
+# ---------------------------------------------------------------
+RATES_SECONDS = 6 * 3600
+RATES_URL = "https://open.er-api.com/v6/latest/USD"  # free, no API key
+# Used when the rate service cannot be reached. Approximate, so the page says so.
+FALLBACK_RATES = {  # snapshot of live rates on 2026-11-14
+    "USD": 1, "EUR": 0.906, "GBP": 0.7564, "TRY": 50.37, "SAR": 3.75, "AED": 3.6725,
+    "QAR": 3.64, "KWD": 0.3113, "EGP": 53.44, "JOD": 0.709, "IQD": 1514.27, "MAD": 9.8884,
+    "INR": 94.29, "CNY": 6.6849, "BRL": 5.6483, "JPY": 159.8,
+}
+_rates = {"time": 0.0, "data": None}
+_rates_lock = threading.Lock()
+
+
+def get_rates() -> dict:
+    """USD exchange rates for the currency picker, cached for 6 hours."""
+    with _rates_lock:
+        if _rates["data"] and time.time() - _rates["time"] < RATES_SECONDS:
+            return _rates["data"]
+        try:
+            body = requests.get(RATES_URL, timeout=8).json()
+            if body.get("result") != "success":
+                raise ValueError("rate service error")
+            rates = {code: body["rates"][code] for code in FALLBACK_RATES if code in body["rates"]}
+            data = {"base": "USD", "rates": rates, "live": True,
+                    "updated": body.get("time_last_update_utc", ""), "source": "open.er-api.com"}
+        except Exception:
+            data = {"base": "USD", "rates": FALLBACK_RATES, "live": False,
+                    "updated": "", "source": "approximate built-in rates"}
+        _rates.update(time=time.time(), data=data)
+        return data
+
+
 def _analyse(product: dict) -> dict:
     """Runs the same tools the agent uses for one product."""
     weather = get_weather_risk(product["supplier_city"])
@@ -232,6 +267,8 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         if path == "/api/dashboard":
             return self._json(build_dashboard(force="refresh=1" in self.path))
+        if path == "/api/rates":
+            return self._json(get_rates())
         if path == "/":
             path = "/index.html"
         if path == "/mobile":

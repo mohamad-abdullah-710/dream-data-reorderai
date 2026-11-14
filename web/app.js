@@ -2,7 +2,6 @@
 const HOME = { name: "Your warehouse", city: "Istanbul", lat: 41.01, lon: 28.98 };
 const RISK_COLOR = { HIGH: "#ff5d5d", MEDIUM: "#ffb547", LOW: "#34d399" };
 const RISK_ORDER = { HIGH: 0, MEDIUM: 1, LOW: 2 };
-const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
 const state = { data: null, map: null, mapLayer: null, sessionId: newSessionId() };
 const $ = (id) => document.getElementById(id);
@@ -153,42 +152,64 @@ function popupHtml(p) {
     <div class="pop-sub">${esc(wx)}</div>`;
 }
 
-function renderMap(products) {
-  if (window.L) return renderLeaflet(products);
-  renderSvgMap(products);
-}
-
-function renderLeaflet(products) {
-  if (!state.map) {
-    state.map = L.map("map", { zoomControl: false, worldCopyJump: true, attributionControl: true, scrollWheelZoom: false });
-    L.control.zoom({ position: "bottomright" }).addTo(state.map);
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-      maxZoom: 8, subdomains: "abcd",
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
-    }).addTo(state.map);
-    state.mapLayer = L.layerGroup().addTo(state.map);
+/* Supplier map drawn as SVG with real country shapes (Natural Earth via world-atlas).
+   No map tiles, so no API key is needed. Click a supplier to see its details. */
+const LAND_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json";
+let landPromise = null;
+function loadLand() {
+  if (!landPromise) {
+    landPromise = (async () => {
+      try {
+        if (!window.topojson) return null;
+        const topo = await fetch(LAND_URL).then((r) => r.json());
+        return topojson.feature(topo, topo.objects.land);
+      } catch (e) { return null; }
+    })();
   }
-  const layer = state.mapLayer;
-  layer.clearLayers();
-  const home = [HOME.lat, HOME.lon];
-
-  products.forEach((p) => {
-    const color = RISK_COLOR[p.risk.risk_level];
-    L.polyline(curve([p.lat, p.lon], home), { color, weight: 2, opacity: 0.75, className: "lane" }).addTo(layer);
-    const ring = p.risk.risk_level === "LOW" ? "" : "<i></i>";
-    L.marker([p.lat, p.lon], {
-      icon: L.divIcon({ className: "", html: `<div class="pin" style="color:${color};width:16px;height:16px">${ring}<b></b></div>`, iconSize: [16, 16] }),
-    }).bindPopup(popupHtml(p)).bindTooltip(esc(p.supplier_city), { direction: "top", offset: [0, -10] }).addTo(layer);
-  });
-
-  L.marker(home, {
-    icon: L.divIcon({ className: "", html: `<div class="pin home" style="width:18px;height:18px"><i></i><b></b></div>`, iconSize: [18, 18] }),
-  }).bindPopup(`<div class="pop-title">${HOME.name}</div><div class="pop-sub">${HOME.city} · all orders ship here</div>`).addTo(layer);
-
-  const bounds = L.latLngBounds(products.map((p) => [p.lat, p.lon]).concat([home]));
-  state.map.fitBounds(bounds.pad(0.18));
-  setTimeout(() => state.map.invalidateSize(), 200);
+  return landPromise;
 }
+
+async function renderMap(products) {
+  const box = $("map");
+  const land = await loadLand();
+  if (!window.d3 || !d3.geoNaturalEarth1) return renderSvgMap(products);
+  const W = box.clientWidth || 800, H = box.clientHeight || 360;
+  const pts = products.map((p) => [p.lon, p.lat]).concat([[HOME.lon, HOME.lat]]);
+  const proj = d3.geoNaturalEarth1().fitExtent([[60, 40], [W - 60, H - 30]], { type: "MultiPoint", coordinates: pts });
+  const path = d3.geoPath(proj);
+  const home = proj([HOME.lon, HOME.lat]);
+  const lanes = [], pins = [];
+  products.forEach((p) => {
+    const a = proj([p.lon, p.lat]);
+    const c = RISK_COLOR[p.risk.risk_level];
+    const mx = (a[0] + home[0]) / 2, my = (a[1] + home[1]) / 2 - Math.hypot(home[0] - a[0], home[1] - a[1]) * 0.22;
+    lanes.push(`<path class="lane" d="M${a[0]},${a[1]} Q${mx},${my} ${home[0]},${home[1]}" stroke="${c}" stroke-width="2" fill="none" opacity="0.8"/>`);
+    const right = a[0] < W - 120;
+    pins.push(`<g class="sup" data-sup="${esc(p.name)}"><title>${esc(p.supplier)} · ${esc(p.supplier_city)}</title>
+      ${p.risk.risk_level === "LOW" ? "" : `<circle class="ring" cx="${a[0]}" cy="${a[1]}" r="7" fill="${c}" opacity=".5"/>`}
+      <circle cx="${a[0]}" cy="${a[1]}" r="7" fill="${c}" stroke="#fff" stroke-width="2"/>
+      <text x="${right ? a[0] + 12 : a[0] - 12}" y="${a[1] + 4}" text-anchor="${right ? "start" : "end"}" fill="#e7eef8" font-size="12">${esc(p.supplier_city)}</text></g>`);
+  });
+  box.innerHTML = `<svg class="map-fallback" viewBox="0 0 ${W} ${H}">
+    ${land ? `<path class="land" d="${path(land)}"/>` : ""}${lanes.join("")}${pins.join("")}
+    <circle class="ring" cx="${home[0]}" cy="${home[1]}" r="8" fill="#5eead4" opacity=".5"/>
+    <circle cx="${home[0]}" cy="${home[1]}" r="8" fill="#5eead4" stroke="#fff" stroke-width="2"/>
+    <text x="${home[0] + 12}" y="${home[1] - 10}" fill="#5eead4" font-size="12" font-weight="600">${HOME.city} (warehouse)</text></svg>
+    <div class="map-pop" id="mapPop" hidden></div>`;
+}
+
+$("map").addEventListener("click", (e) => {
+  const g = e.target.closest("[data-sup]");
+  const pop = $("mapPop");
+  if (!pop) return;
+  if (!g) { pop.hidden = true; return; }
+  const p = state.data.products.find((x) => x.name === g.dataset.sup);
+  const r = $("map").getBoundingClientRect();
+  pop.innerHTML = popupHtml(p);
+  pop.style.left = Math.min(e.clientX - r.left + 12, r.width - 250) + "px";
+  pop.style.top = Math.max(e.clientY - r.top - 20, 8) + "px";
+  pop.hidden = false;
+});
 
 /* Offline fallback: simple world grid with supplier routes (no map tiles needed). */
 function renderSvgMap(products) {
@@ -328,8 +349,8 @@ function downloadPo(name, id) {
     "Ship to:    " + HOME.name + ", " + HOME.city,
     "Product:    " + p.name,
     "Quantity:   " + r.suggested_order_quantity + " units",
-    "Unit cost:  " + money.format(p.unit_cost),
-    "Total:      " + money.format(p.order_value),
+    "Unit cost:  " + money.format(p.unit_cost) + (activeCurrency() !== "USD" ? " (" + money.usd(p.unit_cost) + ")" : ""),
+    "Total:      " + money.format(p.order_value) + (activeCurrency() !== "USD" ? " (" + money.usd(p.order_value) + ")" : ""),
     "Risk:       " + r.risk_level + " (" + r.days_of_stock_left + " days of stock left)",
     "Approved:   " + p.order_decided_at,
   ].join("\n");
@@ -494,6 +515,11 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") openDrawer
 $("suggestions").addEventListener("click", (e) => { if (e.target.tagName === "BUTTON") sendChat(e.target.textContent); });
 $("composer").addEventListener("submit", (e) => { e.preventDefault(); sendChat($("chatInput").value); });
 $("refreshBtn").addEventListener("click", () => load(true));
+$("curSelect").addEventListener("change", (e) => setCurrency(e.target.value));
+window.addEventListener("reorderai:currency", () => {
+  fillCurrencySelect($("curSelect"));
+  if (state.data) { render(); runSimulator(); }
+});
 
 hydrateIcons();
 load();

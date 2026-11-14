@@ -6,34 +6,54 @@
   <meta name="theme-color" content="#0b1220">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>ReorderAI for iPhone</title>
+  <title>ReorderAI · iPad and iPhone</title>
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="logo.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="mobile.css">
+  <script>
+    /* Set theme and language before the page draws, so there is no flash. */
+    (function () {
+      var d = document.documentElement, th = "auto", lg = "en";
+      try { th = localStorage.getItem("reorderai-theme") || "auto"; lg = localStorage.getItem("reorderai-lang") || "en"; } catch (e) {}
+      var dark = th === "dark" || (th !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      d.classList.add(dark ? "theme-dark" : "theme-light");
+      d.lang = lg; d.dir = lg === "ar" ? "rtl" : "ltr";
+    })();
+  </script>
 </head>
 <body>
   <div class="stage">
-    <!-- presentation text next to the phone (desktop only) -->
-    <aside class="stage-info">
-      <img src="logo.svg" alt="" class="stage-logo">
-      <h1>ReorderAI<br><span>for iPhone</span></h1>
-      <p>Live stock-out risk for small businesses. Checks supplier weather, calculates risk
-        and drafts purchase orders that you approve with one tap.</p>
-      <ul>
-        <li data-icon="cloudRain">Live weather at every supplier</li>
-        <li data-icon="activity">Risk calculated in Python, not guessed by AI</li>
-        <li data-icon="shield">Nothing is ordered without your approval</li>
-        <li data-icon="sparkles">Gemini assistant that uses the same tools</li>
-      </ul>
-      <div class="stage-links">
-        <a href="/" data-icon="monitor">Open desktop dashboard</a>
-        <button id="resetIntro" data-icon="refresh">Replay intro</button>
+    <!-- animated supply-map background (drawn by showcase.js) -->
+    <canvas class="bg-map" id="bgMap" aria-hidden="true"></canvas>
+    <div class="bg-vignette" aria-hidden="true"></div>
+
+    <header class="stage-bar">
+      <div class="sbar-brand"><img src="logo.svg" alt=""><b>ReorderAI</b><span class="live"><i></i><span data-i18n="live">Live</span></span></div>
+      <div class="dev-switch" id="devSwitch" role="tablist" aria-label="Device">
+        <span class="dev-thumb" aria-hidden="true"></span>
+        <button data-dev="ipad" data-icon="tablet" role="tab">iPad</button>
+        <button data-dev="iphone" data-icon="phone" role="tab">iPhone</button>
       </div>
-    </aside>
+      <div class="sbar-links">
+        <div class="mini-seg" id="langSwitch" aria-label="Language">
+          <button data-lang="en">EN</button><button data-lang="tr">TR</button><button data-lang="ar">ع</button>
+        </div>
+        <select class="cur-select" id="curSelect" aria-label="Currency"><option>USD</option></select>
+        <button class="icon-only" id="themeBtn" aria-label="Appearance"></button>
+        <button id="resetIntro" data-icon="refresh"><span data-i18n="replay">Replay intro</span></button>
+        <a href="/" data-icon="monitor"><span data-i18n="desktop">Desktop</span></a>
+      </div>
+    </header>
+
+    <div class="floats" id="floats" aria-hidden="true"></div>
+
+    <div class="stage-legend" aria-hidden="true">
+      <span><b class="lg HIGH"></b><span data-i18n="legend_high">High risk route</span></span><span><b class="lg MEDIUM"></b><span data-i18n="legend_med">Medium</span></span>
+      <span><b class="lg LOW"></b><span data-i18n="legend_low">Low</span></span><span><b class="lg home"></b><span data-i18n="legend_home">Istanbul warehouse</span></span>
+    </div>
 
     <div class="holder" id="holder">
       <div class="device" id="device">
@@ -43,7 +63,7 @@
         <div class="screen on-dark" id="screen">
           <!-- iOS status bar -->
           <div class="statusbar">
-            <span class="sb-time" id="clock">9:41</span>
+            <span class="sb-time"><span id="clock">9:41</span><span class="sb-date" id="clockDate"></span></span>
             <span class="sb-icons">
               <svg viewBox="0 0 18 12" class="sb-signal"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
               <svg viewBox="0 0 16 12" class="sb-wifi"><path d="M8 2.6c2.3 0 4.4.9 6 2.4l1.1-1.1A10.1 10.1 0 0 0 8 1 10.1 10.1 0 0 0 .9 3.9L2 5c1.6-1.5 3.7-2.4 6-2.4Zm0 3.3c1.4 0 2.6.5 3.6 1.4l1.1-1.1A6.8 6.8 0 0 0 8 4.3a6.8 6.8 0 0 0-4.7 1.9l1.1 1.1c1-.9 2.2-1.4 3.6-1.4Zm0 3.3c.5 0 1 .2 1.3.5L8 11 6.7 9.7c.3-.3.8-.5 1.3-.5Z"/></svg>
@@ -62,14 +82,14 @@
           <div class="welcome" id="welcome" hidden>
             <div class="welcome-body">
               <div class="app-icon big"><img src="logo.svg" alt=""></div>
-              <h2>Welcome to<br><span>ReorderAI</span></h2>
-              <div class="feature"><div class="f-ic red" data-icon="alert"></div><div><b>Know before you run out</b><p>See how many days of stock you have left for every product.</p></div></div>
-              <div class="feature"><div class="f-ic blue" data-icon="cloudRain"></div><div><b>Live supplier weather</b><p>Storms and heavy rain near a supplier add shipping delay to the risk.</p></div></div>
-              <div class="feature"><div class="f-ic green" data-icon="shield"></div><div><b>You stay in control</b><p>ReorderAI only drafts purchase orders. You approve every one.</p></div></div>
+              <h2><span class="wl" data-i18n="welcome_to">Welcome to</span><br><span>ReorderAI</span></h2>
+              <div class="feature"><div class="f-ic red" data-icon="alert"></div><div><b data-i18n="f1_t">Know before you run out</b><p data-i18n="f1_d"></p></div></div>
+              <div class="feature"><div class="f-ic blue" data-icon="cloudRain"></div><div><b data-i18n="f2_t">Live supplier weather</b><p data-i18n="f2_d"></p></div></div>
+              <div class="feature"><div class="f-ic green" data-icon="shield"></div><div><b data-i18n="f3_t">You stay in control</b><p data-i18n="f3_d"></p></div></div>
             </div>
             <div class="welcome-foot">
-              <p class="fine">Weather by Open-Meteo. AI assistant by Google Gemini.</p>
-              <button class="btn-primary wide" id="welcomeBtn">Continue</button>
+              <p class="fine" data-i18n="fine"></p>
+              <button class="btn-primary wide" id="welcomeBtn" data-i18n="continue">Continue</button>
             </div>
           </div>
 
@@ -77,35 +97,46 @@
           <main class="views">
             <!-- HOME -->
             <section class="view active" id="view-home">
-              <header class="navbar"><span class="nav-title">Today</span></header>
+              <header class="navbar"><span class="nav-title" data-i18n="tab_today">Today</span></header>
               <div class="scroller">
                 <div class="large-head">
                   <div>
                     <div class="eyebrow" id="homeDate"></div>
                     <h1 class="large-title" id="greeting">Today</h1>
                   </div>
-                  <button class="round-btn" id="refreshBtn" data-icon="refresh" aria-label="Refresh"></button>
+                  <div class="head-btns">
+                    <button class="round-btn" id="refreshBtn" data-icon="refresh" aria-label="Refresh"></button>
+                    <button class="round-btn" id="settingsBtn" data-icon="settings" aria-label="Settings"></button>
+                  </div>
                 </div>
-                <div id="hero" class="hero skeleton"></div>
-                <h3 class="section">Needs attention</h3>
-                <div class="group" id="attention"><div class="row skeleton-row"></div><div class="row skeleton-row"></div></div>
-                <h3 class="section">Supplier weather <span class="section-note">next 7 days</span></h3>
-                <div class="hscroll" id="weatherCards"></div>
-                <h3 class="section">Supplier network</h3>
-                <div class="map-card"><div id="map"></div></div>
-                <p class="footnote">Updated <span id="updated">…</span> · Map © OpenStreetMap, © CARTO</p>
+                <div class="home-grid">
+                  <div class="col-a">
+                    <div id="hero" class="hero skeleton"></div>
+                    <h3 class="section" data-i18n="needs_attention">Needs attention</h3>
+                    <div class="group" id="attention"><div class="row skeleton-row"></div><div class="row skeleton-row"></div></div>
+                  </div>
+                  <div class="col-b">
+                    <h3 class="section"><span data-i18n="supplier_weather">Supplier weather</span> <span class="section-note" data-i18n="next7">next 7 days</span></h3>
+                    <div class="hscroll" id="weatherCards"></div>
+                    <h3 class="section" data-i18n="supplier_network">Supplier network</h3>
+                    <div class="map-card"><div id="map"></div></div>
+                  </div>
+                </div>
+                <p class="footnote"><span data-i18n="updated_lbl">Updated</span> <span id="updated">…</span> · <span data-i18n="map_data">Map data: Natural Earth</span></p>
               </div>
             </section>
 
             <!-- STOCK -->
             <section class="view" id="view-stock">
-              <header class="navbar"><span class="nav-title">Stock</span></header>
+              <header class="navbar"><span class="nav-title" data-i18n="tab_stock">Stock</span></header>
               <div class="scroller">
-                <div class="large-head"><h1 class="large-title">Stock</h1></div>
-                <label class="searchbar" data-icon="search"><input id="search" placeholder="Search products or suppliers" autocomplete="off"></label>
-                <div class="segmented" id="riskFilter">
-                  <button class="on" data-f="ALL">All</button><button data-f="HIGH">High</button>
-                  <button data-f="MEDIUM">Medium</button><button data-f="LOW">Low</button>
+                <div class="large-head"><h1 class="large-title" data-i18n="tab_stock">Stock</h1></div>
+                <div class="tools-row">
+                  <label class="searchbar" data-icon="search"><input id="search" data-i18n-ph="search_ph" placeholder="Search products or suppliers" autocomplete="off"></label>
+                  <div class="segmented" id="riskFilter">
+                    <button class="on" data-f="ALL" data-i18n="f_all">All</button><button data-f="HIGH" data-i18n="f_high">High</button>
+                    <button data-f="MEDIUM" data-i18n="f_med">Medium</button><button data-f="LOW" data-i18n="f_low">Low</button>
+                  </div>
                 </div>
                 <div id="stockList"></div>
               </div>
@@ -113,14 +144,14 @@
 
             <!-- ORDERS -->
             <section class="view" id="view-orders">
-              <header class="navbar"><span class="nav-title">Orders</span></header>
+              <header class="navbar"><span class="nav-title" data-i18n="tab_orders">Orders</span></header>
               <div class="scroller">
-                <div class="large-head"><h1 class="large-title">Orders</h1></div>
+                <div class="large-head"><h1 class="large-title" data-i18n="tab_orders">Orders</h1></div>
                 <div class="segmented two" id="orderFilter">
-                  <button class="on" data-f="pending">To approve</button><button data-f="done">History</button>
+                  <button class="on" data-f="pending" data-i18n="to_approve">To approve</button><button data-f="done" data-i18n="history">History</button>
                 </div>
                 <div id="orderList"></div>
-                <p class="footnote center" data-icon="shield">ReorderAI only drafts orders. Nothing goes to a supplier until you approve it.</p>
+                <p class="footnote center" data-icon="shield"><span data-i18n="orders_note"></span></p>
               </div>
             </section>
 
@@ -133,17 +164,17 @@
                 </div>
               </header>
               <div class="scroller messages" id="messages">
-                <div class="day-label">Today</div>
-                <div class="bubble bot">Hi! I can check your stock, supplier weather and risks, and draft purchase orders for you to approve. What do you need?</div>
+                <div class="day-label" data-i18n="tab_today">Today</div>
+                <div class="bubble bot" data-i18n="chat_intro"></div>
                 <div class="suggest" id="suggest">
-                  <button>Check my stock risks and draft purchase orders.</button>
-                  <button>Which product is the most at risk and why?</button>
-                  <button>What is the weather like in Sao Paulo this week?</button>
-                  <button>What if Flour usage goes up to 30 per day?</button>
+                  <button data-i18n="s1"></button>
+                  <button data-i18n="s2"></button>
+                  <button data-i18n="s3"></button>
+                  <button data-i18n="s4"></button>
                 </div>
               </div>
               <form class="composer" id="composer">
-                <input id="chatInput" placeholder="Message" autocomplete="off">
+                <input id="chatInput" data-i18n-ph="msg_ph" placeholder="Message" autocomplete="off">
                 <button class="send" data-icon="send" aria-label="Send"></button>
               </form>
             </section>
@@ -151,10 +182,12 @@
 
           <!-- floating glass tab bar -->
           <nav class="tabbar" id="tabbar">
-            <button class="on" data-tab="home" data-icon="home"><span>Today</span></button>
-            <button data-tab="stock" data-icon="package"><span>Stock</span></button>
-            <button data-tab="orders" data-icon="file"><span>Orders</span><em class="tab-badge" id="orderBadge" hidden></em></button>
-            <button data-tab="chat" data-icon="sparkles"><span>Assistant</span></button>
+            <div class="side-brand"><img src="logo.svg" alt=""><div><b>ReorderAI</b><small data-i18n="supply_risk">Supply risk</small></div></div>
+            <button class="on" data-tab="home" data-icon="home"><span data-i18n="tab_today">Today</span></button>
+            <button data-tab="stock" data-icon="package"><span data-i18n="tab_stock">Stock</span></button>
+            <button data-tab="orders" data-icon="file"><span data-i18n="tab_orders">Orders</span><em class="tab-badge" id="orderBadge" hidden></em></button>
+            <button data-tab="chat" data-icon="sparkles"><span data-i18n="tab_chat">Assistant</span></button>
+            <div class="side-foot" id="sideFoot"></div>
           </nav>
 
           <!-- bottom sheet (product detail) -->
@@ -168,14 +201,14 @@
           <div class="alert-backdrop" id="alertBackdrop">
             <div class="ios-alert" role="alertdialog">
               <div class="ios-alert-text"><b id="alertTitle"></b><p id="alertMsg"></p></div>
-              <div class="ios-alert-btns"><button id="alertCancel">Cancel</button><button id="alertOk" class="bold">OK</button></div>
+              <div class="ios-alert-btns"><button id="alertCancel" data-i18n="cancel">Cancel</button><button id="alertOk" class="bold">OK</button></div>
             </div>
           </div>
 
           <!-- notification banner -->
           <div class="banner" id="banner">
             <div class="app-icon small"><img src="logo.svg" alt=""></div>
-            <div class="banner-text"><div><b>ReorderAI</b><span>now</span></div><p id="bannerMsg"></p></div>
+            <div class="banner-text"><div><b>ReorderAI</b><span data-i18n="now">now</span></div><p id="bannerMsg"></p></div>
           </div>
 
           <div class="home-indicator"></div>
@@ -184,8 +217,13 @@
     </div>
   </div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3-array@3.2.4/dist/d3-array.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3-geo@3.1.1/dist/d3-geo.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
   <script src="icons.js"></script>
+  <script src="i18n.js"></script>
+  <script src="currency.js"></script>
+  <script src="showcase.js"></script>
   <script src="mobile.js"></script>
 </body>
 </html>
