@@ -37,6 +37,7 @@ The agent never places orders on its own. Every purchase order is marked **AWAIT
 | Purchase order approve / reject + PO download | ✅ Done |
 | What-if simulator (stock, usage, delay) | ✅ Done |
 | AI assistant chat inside the dashboard | ✅ Done |
+| iPhone app view (`/mobile`): iOS-style app inside an iPhone frame | ✅ Done |
 | Fallback demo script (no LLM needed) | ✅ Done |
 | Forecast agent (demand forecasting) | ⏳ Planned |
 | Procurement agent + PO approval workflow | ⏳ Planned |
@@ -98,7 +99,7 @@ dream-data-reorderai/
 │   ├── __init__.py        # makes the agent loadable by ADK
 │   ├── agent.py           # inventory, tools and the agent
 │   └── .env               # your API key (NOT committed)
-├── web/                   # dashboard page (HTML, CSS, JS, icons)
+├── web/                   # dashboard page (index.html) + iPhone app view (mobile.html)
 ├── app.py                 # dashboard server: python app.py
 ├── demo.py                # fallback demo: runs the tools without Gemini
 ├── .env.example           # template for the .env file
@@ -174,6 +175,16 @@ It opens **http://127.0.0.1:8080** in your browser. The dashboard shows:
 - **Ask ReorderAI**: chat with the Gemini agent (shows which tools it called)
 
 The dashboard data does not need Gemini, so it keeps working even when the free AI quota is used up. Only the chat uses Gemini.
+
+### iPhone app view
+
+Open **http://127.0.0.1:8080/mobile** (or click **Phone app** in the dashboard, or run `python app.py --mobile`).
+It shows ReorderAI as an iOS-style app inside an iPhone Pro Max frame: splash screen, welcome screen,
+a floating tab bar (Today, Stock, Orders, Assistant), product detail sheets with the 7-day weather and
+what-if sliders, and an approve/reject confirmation for every purchase order. It follows your
+computer's light/dark mode. On a narrow (phone-sized) browser window the frame is hidden and the app
+fills the screen. Use **Replay intro** next to the
+phone to show the welcome screen again.
 
 ### Option B: ADK developer UI
 

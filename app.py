@@ -234,6 +234,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(build_dashboard(force="refresh=1" in self.path))
         if path == "/":
             path = "/index.html"
+        if path == "/mobile":
+            path = "/mobile.html"
         file = (WEB_DIR / path.lstrip("/")).resolve()
         if WEB_DIR not in file.parents or not file.is_file():
             return self._send(404, b"Not found", "text/plain")
@@ -293,11 +295,13 @@ def main():
     print("")
     print("  ReorderAI dashboard is running")
     print("  Open: " + url)
+    print("  Phone app: " + url + "/mobile")
     print("  AI model: " + MODEL + ("" if os.getenv("GOOGLE_API_KEY") else "  (no API key found)"))
     print("  Press Ctrl+C to stop")
     print("")
     if "--no-browser" not in sys.argv:
-        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+        start = url + "/mobile" if "--mobile" in sys.argv else url
+        threading.Timer(1.0, lambda: webbrowser.open(start)).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
