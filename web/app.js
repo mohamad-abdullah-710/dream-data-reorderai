@@ -59,7 +59,7 @@ function worstCode(forecast) {
 }
 
 function delayOf(p) {
-  return p.weather_ok ? p.weather.expected_delay_days : 0;
+  return (p.weather_ok ? p.weather.expected_delay_days : 0) + (p.storm_days || 0);
 }
 
 /* ---------------- load + render ---------------- */

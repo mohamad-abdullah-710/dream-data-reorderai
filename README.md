@@ -179,9 +179,17 @@ The dashboard data does not need Gemini, so it keeps working even when the free 
 ### iPad and iPhone app view
 
 Open **http://127.0.0.1:8080/mobile** (or click **Phone app** in the dashboard, or run `python app.py --mobile`).
-It shows ReorderAI as an iOS-style app inside a device frame, on top of a live animated supply map
-(routes from every supplier to the Istanbul warehouse, colored by risk).
+It shows ReorderAI as an iOS-style app inside a device frame on a clean "studio" background
+(light or dark, following the appearance setting).
 
+- **Starts like a real device:** a lock screen with ReorderAI notifications, then a home screen with
+  a ReorderAI widget and app icon. Click the icon to open the app. Click the bar at the bottom of the
+  screen to go back to the home screen, and use **Lock** in the top bar to lock it again.
+- **Stock forecast chart** in every product's details: stock going down day by day, the day it runs
+  out, and the days with no stock before a new order can arrive.
+- **Storm simulation** (demo): in a product's details, **Simulate a storm here** adds 3 delay days at
+  that supplier. The same Python `calculate_risk` runs again, so risk levels and draft orders update
+  live (`POST /api/storm`). **Clear the storm** removes it. Restarting the server clears all storms.
 - **iPad / iPhone switch** at the top. iPad (landscape) has a sidebar, two-column screens and
   centered detail sheets. iPhone has a floating tab bar and bottom sheets.
 - **Screens:** Today, Stock, Orders, Assistant, plus product details with the 7-day weather and
@@ -194,7 +202,7 @@ It shows ReorderAI as an iOS-style app inside a device frame, on top of a live a
   top bar or Settings. The desktop dashboard has the same picker.
 - Floating live alert cards appear next to the device when there is room.
 - On a narrow (phone-sized) browser window the frame is hidden and the app fills the screen.
-- **Replay intro** shows the splash and welcome screen again.
+- **Replay intro** (in Settings) shows the lock screen, home screen and welcome screen again.
 
 The maps (dashboard and app) are drawn from Natural Earth country shapes, so they need no map API key.
 

@@ -5,6 +5,9 @@
 
 const I18N = {
   en: {
+    qa_ai: "Ask AI", qa_share: "Share", qa_order: "Order", qa_storm: "Storm", report_title: "ReorderAI report", report_copied: "Report copied. Paste it anywhere.", ask_about: "Why is {name} at risk, and what should I do?", ai_prefilled: "Question ready. Press send when you want.", no_order_needed: "No order is needed for {name} right now.",
+    a_weather: "Weather", a_social: "Social", a_videos: "Videos", a_clips: "Clips", a_wallet: "Wallet", a_calc: "Calculator", a_files: "Files",
+    lock: "Lock", lock_hint: "Click to open", a_mail: "Mail", a_cal: "Calendar", a_notes: "Notes", a_maps: "Maps", a_photos: "Photos", a_clock: "Clock", a_msg: "Messages", a_web: "Browser", a_music: "Music", a_camera: "Camera", w_risk: "at risk", notif_orders: "{n} draft orders are waiting for you · {v}", forecast_title: "Stock forecast", chart_arrives: "New order arrives", chart_gap: "{n} days with no stock", chart_note: "Stock goes down by the daily usage. The dashed line is the day a new order would arrive.", storm_sim: "Simulate a storm here (+{n} days)", storm_clear: "Clear the storm", storm_badge: "Storm (demo)", storm_banner: "Storm near {city}: +{n} days shipping delay.", storm_now_high: "{name} is now high risk.", storm_cleared: "Storm cleared near {city}.", storm_on_card: "Storm simulated", storm_note: "Demo only: adds delay days, then the same Python risk function runs again.",
     live: "Live", replay: "Replay intro", desktop: "Desktop", appearance_btn: "Appearance",
     legend_high: "High risk route", legend_med: "Medium", legend_low: "Low", legend_home: "Istanbul warehouse",
     welcome_to: "Welcome to",
@@ -74,6 +77,9 @@ const I18N = {
   },
 
   tr: {
+    qa_ai: "YZ'ye sor", qa_share: "Paylaş", qa_order: "Sipariş", qa_storm: "Fırtına", report_title: "ReorderAI raporu", report_copied: "Rapor kopyalandı. İstediğiniz yere yapıştırın.", ask_about: "{name} neden riskte ve ne yapmalıyım?", ai_prefilled: "Soru hazır. İstediğinizde gönder'e basın.", no_order_needed: "{name} için şu an sipariş gerekmiyor.",
+    a_weather: "Hava Durumu", a_social: "Sosyal", a_videos: "Videolar", a_clips: "Klipler", a_wallet: "Cüzdan", a_calc: "Hesap Makinesi", a_files: "Dosyalar",
+    lock: "Kilitle", lock_hint: "Açmak için tıklayın", a_mail: "Posta", a_cal: "Takvim", a_notes: "Notlar", a_maps: "Haritalar", a_photos: "Fotoğraflar", a_clock: "Saat", a_msg: "Mesajlar", a_web: "Tarayıcı", a_music: "Müzik", a_camera: "Kamera", w_risk: "riskte", notif_orders: "{n} sipariş taslağı sizi bekliyor · {v}", forecast_title: "Stok tahmini", chart_arrives: "Yeni sipariş gelir", chart_gap: "{n} gün stoksuz", chart_note: "Stok, günlük kullanım kadar azalır. Kesikli çizgi, yeni siparişin geleceği gündür.", storm_sim: "Burada fırtına simüle et (+{n} gün)", storm_clear: "Fırtınayı kaldır", storm_badge: "Fırtına (demo)", storm_banner: "{city} yakınında fırtına: +{n} gün sevkiyat gecikmesi.", storm_now_high: "{name} artık yüksek riskte.", storm_cleared: "{city} yakınındaki fırtına kaldırıldı.", storm_on_card: "Fırtına simülasyonu", storm_note: "Yalnızca demo: gecikme günü ekler, sonra aynı Python risk fonksiyonu yeniden çalışır.",
     live: "Canlı", replay: "Tanıtımı tekrarla", desktop: "Masaüstü", appearance_btn: "Görünüm",
     legend_high: "Yüksek riskli rota", legend_med: "Orta", legend_low: "Düşük", legend_home: "İstanbul deposu",
     welcome_to: "Hoş geldiniz",
@@ -142,6 +148,9 @@ const I18N = {
   },
 
   ar: {
+    qa_ai: "اسأل الذكاء", qa_share: "مشاركة", qa_order: "الطلب", qa_storm: "عاصفة", report_title: "تقرير ReorderAI", report_copied: "تم نسخ التقرير. الصقه في أي مكان.", ask_about: "لماذا {name} معرّض للخطر، وماذا يجب أن أفعل؟", ai_prefilled: "السؤال جاهز. اضغط إرسال عندما تريد.", no_order_needed: "لا حاجة لطلب {name} حاليًا.",
+    a_weather: "الطقس", a_social: "اجتماعي", a_videos: "الفيديو", a_clips: "مقاطع", a_wallet: "المحفظة", a_calc: "الآلة الحاسبة", a_files: "الملفات",
+    lock: "قفل", lock_hint: "انقر للفتح", a_mail: "البريد", a_cal: "التقويم", a_notes: "الملاحظات", a_maps: "الخرائط", a_photos: "الصور", a_clock: "الساعة", a_msg: "الرسائل", a_web: "المتصفح", a_music: "الموسيقى", a_camera: "الكاميرا", w_risk: "معرّض للخطر", notif_orders: "{n} مسودات طلبات بانتظارك · {v}", forecast_title: "توقع المخزون", chart_arrives: "وصول الطلب الجديد", chart_gap: "{n} أيام بدون مخزون", chart_note: "ينخفض المخزون بمقدار الاستهلاك اليومي. الخط المتقطع هو يوم وصول الطلب الجديد.", storm_sim: "محاكاة عاصفة هنا (+{n} أيام)", storm_clear: "إزالة العاصفة", storm_badge: "عاصفة (تجريبية)", storm_banner: "عاصفة قرب {city}: تأخير شحن +{n} أيام.", storm_now_high: "أصبح {name} عالي الخطورة.", storm_cleared: "تمت إزالة العاصفة قرب {city}.", storm_on_card: "عاصفة محاكاة", storm_note: "للعرض فقط: يضيف أيام تأخير ثم تُعاد نفس دالة المخاطر في Python.",
     live: "مباشر", replay: "إعادة المقدمة", desktop: "سطح المكتب", appearance_btn: "المظهر",
     legend_high: "مسار عالي الخطورة", legend_med: "متوسط", legend_low: "منخفض", legend_home: "مستودع إسطنبول",
     welcome_to: "مرحبًا بك في",

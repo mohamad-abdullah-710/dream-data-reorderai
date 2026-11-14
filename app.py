@@ -64,6 +64,12 @@ _cache_lock = threading.Lock()
 _orders = {}
 _orders_lock = threading.Lock()
 
+# Demo storms: supplier city -> extra shipping delay days (set from the app's
+# "Simulate storm" button). Only changes the dashboard numbers, never real data.
+_storms = {}
+_storms_lock = threading.Lock()
+STORM_DAYS = 3
+
 
 def _forecast(product: dict) -> list:
     """7-day forecast for the supplier location (used for the mini charts)."""
@@ -156,14 +162,28 @@ def build_dashboard(force: bool = False) -> dict:
 
     with _orders_lock:
         orders = dict(_orders)
-    for p in data["products"]:
+    with _storms_lock:
+        storms = dict(_storms)
+
+    products = []
+    for base in data["products"]:
+        p = dict(base)  # copy, so the cached live data stays unchanged
+        storm = storms.get(p["supplier_city"], 0)
+        p["storm_days"] = storm
+        if storm:
+            # Demo "what if a storm hits": same Python risk function, more delay days.
+            weather_delay = p["weather"].get("expected_delay_days", 0) if p["weather_ok"] else 0
+            p["risk"] = calculate_risk(p["stock"], p["daily_usage"], p["lead_time_days"], weather_delay + storm)
+            p["order_value"] = round(p["risk"]["suggested_order_quantity"] * p.get("unit_cost", 0), 2)
         decision = orders.get(p["name"])
         p["order_status"] = decision["status"] if decision else (
             "pending" if p["risk"]["risk_level"] in ("HIGH", "MEDIUM") else "none")
         p["order_decided_at"] = decision["at"] if decision else None
+        products.append(p)
 
     return {
         **data,
+        "products": products,
         "model": MODEL,
         "ai_ready": bool(os.getenv("GOOGLE_API_KEY")),
     }
@@ -307,6 +327,17 @@ class Handler(BaseHTTPRequestHandler):
                         "at": datetime.now().strftime("%H:%M"),
                     }
             return self._json({"ok": True})
+
+        if path == "/api/storm":
+            city, on = body.get("city"), bool(body.get("on"))
+            if city not in {p["supplier_city"] for p in INVENTORY}:
+                return self._json({"error": "bad input"}, 400)
+            with _storms_lock:
+                if on:
+                    _storms[city] = STORM_DAYS
+                else:
+                    _storms.pop(city, None)
+            return self._json({"ok": True, "city": city, "storm_days": STORM_DAYS if on else 0})
 
         if path == "/api/chat":
             message = (body.get("message") or "").strip()

@@ -44,7 +44,8 @@ async function api(path, body) {
 }
 
 const days = (n) => t("n_days", { n });
-function delayOf(p) { return p.weather_ok ? p.weather.expected_delay_days : 0; }
+/* Shipping delay in days: live weather delay + a simulated storm (if any). */
+function delayOf(p) { return (p.weather_ok ? p.weather.expected_delay_days : 0) + (p.storm_days || 0); }
 
 function wxIcon(code) {
   if (code == null) return "cloud";
@@ -185,6 +186,8 @@ function renderAll() {
   renderOrders();
   if (state.detail === SETTINGS) openSettings(true);
   else if (state.detail) openDetail(state.detail, true);
+  if (shown("lock")) renderLock();
+  if (shown("home")) renderHomeScreen();
   $("chatModel").textContent = state.data.ai_ready ? "Gemini · " + state.data.model : t("ai_offline");
   const time = new Date(state.data.generated_at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
   $("sideFoot").innerHTML = `<span class="dot"></span><b>${t("side_live")}</b><br>${esc(t("side_upd", { t: time, n: state.products.length }))}<br>${t("side_ai")}: ${esc(state.data.ai_ready ? state.data.model : t("offline_word"))}`;
@@ -235,16 +238,22 @@ function renderHome() {
       <span class="chev">${icon("chevron")}</span>
     </button>`;
   $("attention").innerHTML = rows;
+  $("quickActions").innerHTML = `
+    <button class="qa" data-tab-go="orders"><i class="blue">${icon("file")}</i><span>${t("tab_orders")}</span>${pending.length ? `<em>${pending.length}</em>` : ""}</button>
+    <button class="qa" data-tab-go="stock"><i class="teal">${icon("package")}</i><span>${t("tab_stock")}</span></button>
+    <button class="qa" data-tab-go="chat"><i class="purple">${icon("sparkles")}</i><span>${t("qa_ai")}</span></button>
+    <button class="qa" id="shareReport"><i class="orange">${icon("share")}</i><span>${t("qa_share")}</span></button>`;
+  $("shareReport").onclick = () => shareReport();
 
   $("weatherCards").innerHTML = ps.map((p) => {
     const code = worstCode(p.forecast);
     const ic = p.weather_ok ? wxIcon(code) : "cloud";
-    const cls = ic === "storm" ? "storm" : ic === "cloudRain" || ic === "snow" ? "rain" : ic === "sun" ? "sun" : "";
+    const cls = p.storm_days || ic === "storm" ? "storm" : ic === "cloudRain" || ic === "snow" ? "rain" : ic === "sun" ? "sun" : "";
     const meta = p.weather_ok ? t("rain_wind", { r: p.weather.max_rain_mm, w: p.weather.max_wind_kmh }) : t("no_wx");
     const delay = delayOf(p) ? `<span class="delay">${t("delay_n", { n: delayOf(p) })}</span>` : "";
     return `<button class="wx-card ${cls}" data-open="${esc(p.name)}" style="text-align:start">
       <div class="city">${esc(p.supplier_city)}</div><div class="sup">${esc(p.supplier)}</div>
-      <div class="big">${icon(ic)}</div><div class="meta">${meta}</div>${delay}</button>`;
+      <div class="big">${icon(p.storm_days ? "storm" : ic)}</div><div class="meta">${p.storm_days ? `<b>${t("storm_badge")}</b><br>` : ""}${meta}</div>${delay}</button>`;
   }).join("");
 
   renderMap(ps);
@@ -302,7 +311,7 @@ function renderStock() {
   $("stockList").innerHTML = list.length ? list.map((p, i) => `
     <button class="p-card" data-open="${esc(p.name)}" style="animation-delay:${i * 40}ms">
       <div class="p-top">
-        <span class="tile">${icon(p.category)}</span>
+        <span class="tile art">${productArt(p.category)}</span>
         <span class="txt"><b>${esc(p.name)}</b><small>${esc(p.supplier)} · ${esc(p.supplier_city)}</small></span>
         <span class="pill ${p.risk.risk_level}">${riskName(p.risk.risk_level)}</span>
       </div>
@@ -338,7 +347,7 @@ function orderCard(p, i) {
       </div>`;
   return `<div class="po" style="animation-delay:${i * 50}ms">
     <div class="po-head">
-      <span class="tile">${icon(p.category)}</span>
+      <span class="tile art">${productArt(p.category)}</span>
       <span class="txt"><b>${esc(p.name)}</b><small>${poId(p)} · ${esc(p.supplier)}</small></span>
       <span class="pill ${r.risk_level}">${riskName(r.risk_level)}</span>
     </div>
@@ -442,9 +451,15 @@ function openDetail(name, keepScroll = false) {
   const scroll = body.scrollTop;
   body.innerHTML = `
     <div class="sheet-top">
-      <span class="tile">${icon(p.category)}</span>
+      <span class="tile art">${productArt(p.category)}</span>
       <span class="txt"><h2>${esc(p.name)}</h2><small>${esc(p.supplier)} · ${esc(p.supplier_city)}</small></span>
       <button class="done-btn" id="sheetDone">${t("done")}</button>
+    </div>
+    <div class="qa-row in-sheet">
+      <button class="qa" data-qa="order"><i class="green">${icon("file")}</i><span>${t("qa_order")}</span></button>
+      <button class="qa" data-qa="ask"><i class="purple">${icon("sparkles")}</i><span>${t("qa_ai")}</span></button>
+      <button class="qa" data-qa="storm"><i class="indigo">${icon("storm")}</i><span>${t("qa_storm")}</span></button>
+      <button class="qa" data-qa="share"><i class="orange">${icon("share")}</i><span>${t("qa_share")}</span></button>
     </div>
     <div class="gauge-card">
       <div class="gauge">
@@ -460,11 +475,15 @@ function openDetail(name, keepScroll = false) {
       </div>
     </div>
     <div class="stats">
-      <div class="stat"><small>${icon("package")}${t("in_stock")}</small><b>${p.stock} <span>${t("units")}</span></b></div>
-      <div class="stat"><small>${icon("activity")}${t("use_day")}</small><b>${p.daily_usage} <span>${t("units")}</span></b></div>
-      <div class="stat"><small>${icon("truck")}${t("lead_time")}</small><b>${p.lead_time_days} <span>${t("days_w")}</span></b></div>
-      <div class="stat"><small>${icon("cloudRain")}${t("wx_delay")}</small><b>+${delayOf(p)} <span>${t("days_w")}</span></b></div>
+      <div class="stat"><small><i class="ci teal">${icon("package")}</i>${t("in_stock")}</small><b>${p.stock} <span>${t("units")}</span></b></div>
+      <div class="stat"><small><i class="ci purple">${icon("activity")}</i>${t("use_day")}</small><b>${p.daily_usage} <span>${t("units")}</span></b></div>
+      <div class="stat"><small><i class="ci orange">${icon("truck")}</i>${t("lead_time")}</small><b>${p.lead_time_days} <span>${t("days_w")}</span></b></div>
+      <div class="stat"><small><i class="ci blue">${icon("cloudRain")}</i>${t("wx_delay")}</small><b>+${delayOf(p)} <span>${t("days_w")}</span></b></div>
     </div>
+
+    <h3 class="section">${t("forecast_title")}</h3>
+    <div class="chart-card">${stockChart(p)}</div>
+    <p class="footnote">${t("chart_note")}</p>
 
     <h3 class="section">${t("wx7")} <span class="section-note">${esc(p.supplier_city)}</span></h3>
     ${fc.length ? `<div class="forecast">${fc.map((d) => {
@@ -474,8 +493,10 @@ function openDetail(name, keepScroll = false) {
         <span class="bar"><i style="height:${Math.max(6, (rain / maxRain) * 100)}%"></i></span><span class="mm">${rain}</span></div>`;
     }).join("")}</div><p class="footnote">${t("rain_note")}</p>`
     : `<div class="group"><div class="row"><span class="tile" style="background:var(--label-3)">${icon("cloud")}</span><span class="txt"><b>${t("no_wx")}</b><small>${t("no_wx_sub")}</small></span></div></div>`}
+    <button class="storm-btn ${p.storm_days ? "on" : ""}" id="stormBtn">${icon("storm")}<span>${p.storm_days ? t("storm_clear") : t("storm_sim", { n: 3 })}</span></button>
+    <p class="footnote">${t("storm_note")}</p>
 
-    ${p.order_status !== "none" ? `<h3 class="section">${t("purchase_order")}</h3>${orderCard(p, 0)}` : ""}
+    ${p.order_status !== "none" ? `<h3 class="section" id="sheetOrder">${t("purchase_order")}</h3>${orderCard(p, 0)}` : ""}
 
     <h3 class="section">${t("what_if")}</h3>
     <div class="sim">
@@ -487,6 +508,8 @@ function openDetail(name, keepScroll = false) {
     <p class="footnote">${t("sim_note")}</p>`;
 
   $("sheetDone").onclick = closeDetail;
+  $("stormBtn").onclick = () => toggleStorm(p);
+  body.querySelectorAll("[data-qa]").forEach((b) => b.addEventListener("click", () => sheetAction(b.dataset.qa, p)));
   ["sStock", "sUse", "sDelay"].forEach((id) => $(id).addEventListener("input", () => simulate(p)));
   simulate(p);
   if (keepScroll) body.scrollTop = scroll; else body.scrollTop = 0;
@@ -495,6 +518,103 @@ function openDetail(name, keepScroll = false) {
   $("sheet").setAttribute("aria-hidden", "false");
   $("sheetBackdrop").classList.add("show");
   $("tabbar").classList.add("hide");
+}
+
+/* Stock forecast chart: stock goes down by the daily usage each day.
+   The numbers it marks (days left, arrival day) come from Python's calculate_risk. */
+function stockChart(p) {
+  const r = p.risk;
+  const left = r.days_of_stock_left, arrive = r.days_until_new_order_arrives;
+  const D = Math.min(30, Math.max(7, Math.ceil(Math.max(left, arrive)) + 2));
+  const W = 400, H = 180, L = 40, R = 14, T = 16, B = 28;
+  const maxY = Math.max(p.stock, p.daily_usage, 1);
+  const x = (d) => L + (Math.min(d, D) / D) * (W - L - R);
+  const y = (v) => T + (1 - v / maxY) * (H - T - B);
+  const out = Math.min(left, D);
+  const line = `M${x(0)},${y(p.stock)} L${x(out)},${y(Math.max(0, p.stock - p.daily_usage * out))} L${x(D)},${y(Math.max(0, p.stock - p.daily_usage * D))}`;
+  const area = `${line} L${x(D)},${y(0)} L${x(0)},${y(0)} Z`;
+  const color = RISK_HEX[r.risk_level];
+  const gap = arrive > left ? Math.round((arrive - left) * 10) / 10 : 0;
+  const step = D > 14 ? 5 : D > 8 ? 2 : 1;
+  const ticks = [];
+  for (let d = 0; d <= D; d += step) ticks.push(`<text class="ax" x="${x(d)}" y="${H - 8}" text-anchor="middle">${d === 0 ? t("tab_today") : d}</text>`);
+  const gridY = [0, 0.5, 1].map((f) => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(maxY * f)}" y2="${y(maxY * f)}"/><text class="ax" x="${L - 6}" y="${y(maxY * f) + 4}" text-anchor="end">${Math.round(maxY * f)}</text>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" class="stock-chart" role="img" aria-label="${esc(t("forecast_title"))}">
+    ${gridY}
+    ${gap ? `<rect class="gap" x="${x(left)}" y="${y(0) - 16}" width="${x(arrive) - x(left)}" height="16" rx="4"/>
+      <text class="gap-t" x="${(x(left) + x(arrive)) / 2}" y="${y(0) - 22}" text-anchor="middle">${esc(t("chart_gap", { n: gap }))}</text>` : ""}
+    <path d="${area}" fill="${color}" opacity=".13"/>
+    <path d="${line}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" class="draw"/>
+    <line class="arrive" x1="${x(arrive)}" x2="${x(arrive)}" y1="${T}" y2="${y(0)}"/>
+    <text class="arrive-t" x="${x(arrive) + (x(arrive) > W - 90 ? -6 : 6)}" y="${T + 10}" text-anchor="${x(arrive) > W - 90 ? "end" : "start"}">${esc(t("chart_arrives"))}</text>
+    ${left <= D ? `<circle cx="${x(left)}" cy="${y(0)}" r="5.5" fill="${color}" stroke="var(--card)" stroke-width="2"/>` : ""}
+    ${ticks.join("")}
+  </svg>`;
+}
+
+/* Quick actions inside a product's details. */
+function sheetAction(kind, p) {
+  if (kind === "storm") return toggleStorm(p);
+  if (kind === "share") return shareReport(p);
+  if (kind === "order") {
+    const el = $("sheetOrder");
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    else banner(t("no_order_needed", { name: p.name }));
+    return;
+  }
+  if (kind === "ask") {  // prepare the question; the user presses send (saves Gemini quota)
+    closeDetail();
+    showTab("chat");
+    $("chatInput").value = t("ask_about", { name: p.name });
+    setTimeout(() => $("chatInput").focus(), 300);
+    banner(t("ai_prefilled"));
+  }
+}
+
+/* A short text report of the stock risk: shared with the system share sheet,
+   or copied to the clipboard, or downloaded as a .txt file. */
+async function shareReport(only) {
+  const list = only ? [only] : state.products;
+  const lines = [
+    t("report_title") + " · " + new Date().toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" }),
+    "",
+    ...list.map((p) => `• ${p.name}: ${riskName(p.risk.risk_level)} · ${t("row_sub", { d: p.risk.days_of_stock_left, l: p.risk.days_until_new_order_arrives })}` +
+      (p.order_status === "pending" ? ` · ${t("units_x", { q: p.risk.suggested_order_quantity, c: money.format(p.unit_cost) })} = ${money.format(p.order_value)}` : "")),
+  ];
+  const text = lines.join("\n");
+  try {
+    if (navigator.share) { await navigator.share({ title: t("report_title"), text }); return; }
+  } catch (e) { if (e && e.name === "AbortError") return; }
+  try {
+    await navigator.clipboard.writeText(text);
+    banner(t("report_copied"));
+  } catch (e) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    a.download = "reorderai-report.txt";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+}
+
+/* Demo: simulate a storm at this product's supplier (+3 delay days), or clear it. */
+async function toggleStorm(p) {
+  const on = !p.storm_days;
+  const city = p.supplier_city;
+  const before = Object.fromEntries(state.products.map((x) => [x.name, x.risk.risk_level]));
+  busy(true);
+  try {
+    await api("/api/storm", { city, on });
+    await load(false);
+    if (on) {
+      const worse = state.products.find((x) => x.supplier_city === city && x.risk.risk_level === "HIGH" && before[x.name] !== "HIGH");
+      banner(t("storm_banner", { city, n: 3 }) + (worse ? " " + t("storm_now_high", { name: worse.name }) : ""), () => openDetail(p.name));
+    } else {
+      banner(t("storm_cleared", { city }));
+    }
+  } catch (e) {
+    banner(t("b_fail"));
+  } finally { busy(false); }
 }
 
 function closeDetail() {
@@ -742,7 +862,7 @@ function openSettings(keepScroll = false) {
     </div>
     <p class="footnote">${t("about_text")}</p>`;
   $("sheetDone").onclick = closeDetail;
-  $("settingsReplay").onclick = () => { store("reorderai-intro", null); location.reload(); };
+  $("settingsReplay").onclick = replayIntro;
   body.querySelectorAll("[data-theme-set]").forEach((b) => b.addEventListener("click", () => setTheme(b.dataset.themeSet)));
   body.querySelectorAll("[data-lang-set]").forEach((b) => b.addEventListener("click", () => setLang(b.dataset.langSet)));
   body.querySelectorAll("[data-cur-set]").forEach((b) => b.addEventListener("click", () => setCurrency(b.dataset.curSet)));
@@ -754,34 +874,204 @@ function openSettings(keepScroll = false) {
 }
 $("settingsBtn").addEventListener("click", () => openSettings());
 
-/* ---------------- startup: splash → welcome (first time) → app ---------------- */
+/* ---------------- lock screen + home screen (only inside the device frame) ---------------- */
+/* Generic apps around ReorderAI on the home screen: [name key, icon in appicons.js] */
+const HOME_APPS = [
+  ["a_mail", "mail"], ["a_cal", "calendar"], ["a_photos", "photos"], ["a_camera", "camera"],
+  ["a_maps", "maps"], ["a_clock", "clock"], ["a_weather", "weather"], ["a_notes", "notes"],
+  ["a_social", "social"], ["a_videos", "videos"], ["a_clips", "clips"], ["a_wallet", "wallet"],
+  ["a_calc", "calculator"], ["settings", "settings"],
+];
+const DOCK_APPS = [["a_msg", "messages"], ["a_web", "browser"], ["a_music", "music"], ["a_files", "files"]];
+
+function shown(id) { return !$(id).hidden; }
+function updateDarkTop() {
+  const dark = shown("lock") || shown("home") || !$("splash").classList.contains("hide");
+  $("screen").classList.toggle("on-dark", dark);
+}
+
+function renderLock() {
+  const d = new Date();
+  $("lockTime").textContent = (d.getHours() % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0");
+  $("lockDate").textContent = d.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
+  if (!state.products.length) { $("lockNotes").innerHTML = ""; return; }
+  const worst = state.products[0];
+  const pending = state.products.filter((p) => p.order_status === "pending");
+  const notes = [];
+  if (worst.risk.risk_level !== "LOW") {
+    notes.push({ open: worst.name, text: t("warn_banner", { name: worst.name, d: worst.risk.days_of_stock_left }) });
+  }
+  if (pending.length) {
+    notes.push({ go: "orders", text: t("notif_orders", { n: pending.length, v: money.format(pending.reduce((s, p) => s + p.order_value, 0)) }) });
+  }
+  $("lockNotes").innerHTML = notes.map((n, i) => `
+    <button class="lock-note" ${n.open ? `data-note-open="${esc(n.open)}"` : `data-note-go="${n.go}"`} style="animation-delay:${0.15 + i * 0.12}s">
+      <span class="app-icon small"><img src="logo.svg" alt=""></span>
+      <span class="ln-text"><span class="ln-head"><b>ReorderAI</b><span>${t("now")}</span></span><span class="ln-body">${esc(n.text)}</span></span>
+    </button>`).join("");
+}
+
+function appIcon(label, key, extra = "") {
+  const now = new Date();
+  const draw = APP_ICON_SVG[key];
+  const art = key === "calendar" ? draw(now, locale()) : key === "clock" ? draw(now) : draw();
+  return `<button class="sb-app" ${extra}><span class="sb-ic real">${art}</span><span class="sb-name">${esc(label)}</span></button>`;
+}
+
+function renderHomeScreen() {
+  const ps = state.products;
+  const risky = ps.filter((p) => p.risk.risk_level !== "LOW").length;
+  const pending = ps.filter((p) => p.order_status === "pending");
+  const next = ps.length ? ps.reduce((a, b) => (b.risk.days_of_stock_left < a.risk.days_of_stock_left ? b : a)) : null;
+  const level = ps.some((p) => p.risk.risk_level === "HIGH") ? "HIGH" : risky ? "MEDIUM" : "LOW";
+  const widget = `
+    <button class="sb-widget ${level}" data-launch="1">
+      <span class="w-head"><img src="logo.svg" alt=""><b>ReorderAI</b><span>${t("supply_risk")}</span></span>
+      <span class="w-stats">
+        <span><b>${risky}</b><small>${t("w_risk")}</small></span>
+        <span><b>${pending.length}</b><small>${t("to_approve")}</small></span>
+        <span><b>${money.format(pending.reduce((s, p) => s + p.order_value, 0))}</b><small>${t("order_value")}</small></span>
+      </span>
+      ${next ? `<span class="w-next">${t("fc_next")}: <b>${esc(next.name)}</b> · ${days(next.risk.days_of_stock_left)}</span>` : ""}
+    </button>`;
+  const reorder = `<button class="sb-app" data-launch="1" id="reorderIcon"><span class="sb-ic brand"><img src="logo.svg" alt=""></span><span class="sb-name">ReorderAI</span>${pending.length ? `<em class="sb-badge">${pending.length}</em>` : ""}</button>`;
+  $("sbGrid").innerHTML = widget + reorder + HOME_APPS.map(([k, ic]) => appIcon(t(k), ic, "data-wiggle")).join("");
+  $("sbDock").innerHTML = DOCK_APPS.map(([k, ic]) => appIcon(t(k), ic, "data-wiggle")).join("");
+}
+
+function showLock() {
+  closeDetail();
+  renderLock();
+  $("wall").hidden = false;
+  $("lock").hidden = false;
+  $("lock").classList.remove("unlocking");
+  $("home").hidden = true;
+  updateDarkTop();
+}
+
+function unlock(thenOpen) {
+  const lock = $("lock");
+  renderHomeScreen();
+  $("home").hidden = false;
+  $("home").classList.add("appear");
+  lock.classList.add("unlocking");
+  setTimeout(() => {
+    lock.hidden = true;
+    lock.classList.remove("unlocking");
+    $("home").classList.remove("appear");
+    updateDarkTop();
+    if (thenOpen) launchApp(thenOpen);
+  }, 420);
+}
+
+function goHome() {
+  if (!document.body.classList.contains("framed") || shown("lock") || shown("home")) return;
+  closeDetail();
+  renderHomeScreen();
+  $("wall").hidden = false;
+  $("home").hidden = false;
+  $("home").classList.add("zoom-back");
+  updateDarkTop();
+  setTimeout(() => $("home").classList.remove("zoom-back"), 400);
+}
+
+/* Open the app from the home screen. thenOpen: { product } or { tab } to jump to after launch. */
+function launchApp(thenOpen) {
+  const screen = $("screen").getBoundingClientRect();
+  const iconEl = $("reorderIcon");
+  const r = iconEl ? iconEl.getBoundingClientRect() : screen;
+  const ox = (r.left + r.width / 2 - screen.left) / state.scale;
+  const oy = (r.top + r.height / 2 - screen.top) / state.scale;
+  const after = () => {
+    if (thenOpen && thenOpen.product) openDetail(thenOpen.product);
+    if (thenOpen && thenOpen.tab) showTab(thenOpen.tab);
+  };
+  const hideHome = () => { $("home").hidden = true; $("wall").hidden = true; updateDarkTop(); };
+
+  if (state.launched) {  // app already running: just zoom back in
+    $("views").style.transformOrigin = `${ox}px ${oy}px`;
+    $("screen").classList.add("app-open");
+    setTimeout(() => $("screen").classList.remove("app-open"), 420);
+    hideHome();
+    after();
+    return;
+  }
+  state.launched = true;
+  const splash = $("splash");
+  splash.style.transformOrigin = `${ox}px ${oy}px`;
+  splash.classList.remove("hide");
+  splash.classList.add("launch");
+  setTimeout(hideHome, 380);
+  runSplash(after);
+}
+
+/* Splash → welcome (first run only) → app. */
+function runSplash(after) {
+  updateDarkTop();
+  setTimeout(() => {
+    const firstRun = store("reorderai-intro") !== "done";
+    if (firstRun) $("welcome").hidden = false;
+    $("splash").classList.add("hide");
+    $("splash").classList.remove("launch");
+    state.ready = true;
+    updateDarkTop();
+    if (!firstRun) { if (state.data) maybeWarn(); if (after) after(); }
+    else state.afterWelcome = after;
+  }, 1250);
+}
+
+$("lock").addEventListener("click", (e) => {
+  const note = e.target.closest("[data-note-open], [data-note-go]");
+  if (note && note.dataset.noteOpen) { e.stopPropagation(); return unlock({ product: note.dataset.noteOpen }); }
+  if (note && note.dataset.noteGo) { e.stopPropagation(); return unlock({ tab: note.dataset.noteGo }); }
+  unlock();
+});
+$("home").addEventListener("click", (e) => {
+  if (e.target.closest("[data-launch]")) return launchApp();
+  const other = e.target.closest("[data-wiggle]");
+  if (other) { other.classList.remove("wiggle"); void other.offsetWidth; other.classList.add("wiggle"); }
+});
+$("homeHit").addEventListener("click", goHome);
+$("lockBtn").addEventListener("click", () => { if (document.body.classList.contains("framed")) showLock(); });
+
+/* ---------------- startup ---------------- */
 function startApp() {
   hydrateIcons();
   setLang(LANG);
   applyTheme();
   setDevice(state.device);
-  setInterval(tickClock, 15000);
+  setInterval(() => { tickClock(); if (shown("lock")) renderLock(); if (shown("home")) renderHomeScreen(); }, 15000);
   window.addEventListener("resize", fitDevice);
   load();
 
-  const firstRun = store("reorderai-intro") !== "done";
-  setTimeout(() => {
-    if (firstRun) $("welcome").hidden = false;
+  // Inside the device frame the demo starts like a real device: lock screen → home → app.
+  let seen = false;
+  try { seen = sessionStorage.getItem("reorderai-booted") === "1"; sessionStorage.setItem("reorderai-booted", "1"); } catch (e) { /* ignore */ }
+  if (document.body.classList.contains("framed") && !seen) {
     $("splash").classList.add("hide");
-    $("screen").classList.remove("on-dark");
-    state.ready = true;
-    if (!firstRun && state.data) maybeWarn();
-  }, 1300);
+    showLock();
+  } else {
+    state.launched = true;
+    runSplash();
+  }
 
   $("welcomeBtn").addEventListener("click", () => {
     store("reorderai-intro", "done");
     $("welcome").classList.add("hide");
-    setTimeout(() => { $("welcome").hidden = true; $("welcome").classList.remove("hide"); if (state.data) maybeWarn(); }, 450);
+    setTimeout(() => {
+      $("welcome").hidden = true;
+      $("welcome").classList.remove("hide");
+      if (state.data) maybeWarn();
+      if (state.afterWelcome) { state.afterWelcome(); state.afterWelcome = null; }
+    }, 450);
   });
-  $("resetIntro").addEventListener("click", () => {
-    store("reorderai-intro", null);
-    location.reload();
-  });
+}
+
+/* Replay the whole intro: lock screen, home screen, splash and welcome. */
+function replayIntro() {
+  store("reorderai-intro", null);
+  try { sessionStorage.removeItem("reorderai-booted"); } catch (e) { /* ignore */ }
+  location.reload();
 }
 
 startApp();
