@@ -185,6 +185,8 @@ It shows ReorderAI as an iOS-style app inside a device frame on a clean "studio"
 - **Starts like a real device:** a lock screen with ReorderAI notifications, then a home screen with
   a ReorderAI widget and app icon. Click the icon to open the app. Click the bar at the bottom of the
   screen to go back to the home screen, and use **Lock** in the top bar to lock it again.
+- **Live wallpaper** on the lock and home screens: delivery trucks driving to a warehouse, drifting
+  clouds, a rain cloud, a cargo plane and twinkling stars. The device "powers on" when the page opens.
 - **Stock forecast chart** in every product's details: stock going down day by day, the day it runs
   out, and the days with no stock before a new order can arrive.
 - **Storm simulation** (demo): in a product's details, **Simulate a storm here** adds 3 delay days at

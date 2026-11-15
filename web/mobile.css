@@ -1008,3 +1008,51 @@ body:not(.framed) .home-hit { display: none; }
   background: var(--red); color: #fff; font-style: normal; font-size: 11px; font-weight: 700; display: grid; place-items: center;
 }
 html[dir="rtl"] .qa em { right: auto; left: 10px; }
+
+/* =====================================================================
+   Live wallpaper motion + "power on" intro
+   ===================================================================== */
+.wall .tw { animation: twinkle 3.2s ease-in-out infinite; }
+.wall .tw.d2 { animation-delay: -.8s; } .wall .tw.d3 { animation-delay: -1.7s; } .wall .tw.d4 { animation-delay: -2.4s; }
+@keyframes twinkle { 0%, 100% { opacity: .9; } 50% { opacity: .2; } }
+
+.wall .glow { transform-box: fill-box; transform-origin: center; animation: breathe 6s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { transform: scale(1); opacity: .9; } 50% { transform: scale(1.12); opacity: .6; } }
+
+.wall .blink { animation: blinkLight 1.4s steps(1) infinite; }
+@keyframes blinkLight { 0%, 60% { opacity: 1; } 61%, 100% { opacity: .15; } }
+
+.wall .cloud.c1 { animation: drift 46s linear infinite; }
+.wall .cloud.c2 { animation: drift 64s linear infinite reverse; }
+@keyframes drift { 0% { transform: translateX(-60px); } 50% { transform: translateX(90px); } 100% { transform: translateX(-60px); } }
+
+.wall .raincloud { animation: driftSmall 30s ease-in-out infinite; }
+@keyframes driftSmall { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(70px); } }
+.wall .drop { animation: fall 1s linear infinite; }
+.wall .drop.r2 { animation-delay: -.25s; } .wall .drop.r3 { animation-delay: -.5s; } .wall .drop.r4 { animation-delay: -.75s; }
+@keyframes fall { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(26px); opacity: 0; } }
+
+.wall .lanes { animation: lanes 1.2s linear infinite; }
+@keyframes lanes { to { stroke-dashoffset: -16; } }
+
+.wall .beacon { transform-box: fill-box; transform-origin: center; animation: beacon 1.8s ease-in-out infinite; }
+@keyframes beacon { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(1.6); } }
+.wall .win { animation: windowFlicker 7s steps(1) infinite; }
+.wall .win.d2 { animation-delay: -3s; }
+@keyframes windowFlicker { 0%, 70% { opacity: 1; } 71%, 85% { opacity: .25; } 86%, 100% { opacity: 1; } }
+
+/* waking the screen: the wallpaper settles in, then the clock and notifications appear */
+.wall:not([hidden]) { animation: wake 1.1s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes wake { from { opacity: 0; transform: scale(1.12); filter: brightness(.3); } to { opacity: 1; transform: none; filter: none; } }
+.lock:not([hidden]) .lock-top { animation: dropIn .8s .25s cubic-bezier(.2,.9,.2,1) both; }
+@keyframes dropIn { from { opacity: 0; transform: translateY(-24px); } to { opacity: 1; transform: none; } }
+
+/* the device rises in when the page opens */
+body.framed .holder { animation: deviceIn 1s cubic-bezier(.2,.9,.25,1) both; }
+@keyframes deviceIn { from { opacity: 0; transform: translateY(60px) scale(.96); } to { opacity: 1; transform: none; } }
+body.framed .stage-bar { animation: fadeDown .7s .2s ease both; }
+@keyframes fadeDown { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
+
+/* keep the bottom of the live wallpaper (road, trucks, warehouse) visible on the lock screen */
+.lock-notes { margin-top: 30px; margin-bottom: auto; }
+.ipad .lock-notes { margin-top: 22px; }

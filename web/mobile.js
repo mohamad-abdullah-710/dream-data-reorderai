@@ -92,6 +92,14 @@ function setDevice(kind) {
   $("devSwitch").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.dev === kind));
   fitDevice();
   tickClock();
+  // The live wallpaper is drawn for a tall phone. The wide iPad shows a different crop:
+  // the band from the clouds down to the road, so the sky, plane, rain and trucks all fit.
+  const wallSvg = document.querySelector("#wall svg");
+  if (wallSvg) {
+    const wide = document.body.classList.contains("ipad");
+    wallSvg.setAttribute("viewBox", wide ? "0 520 440 360" : "0 0 440 956");
+    wallSvg.setAttribute("preserveAspectRatio", wide ? "xMidYMid slice" : "xMidYMax slice");
+  }
   if (state.map && state.products.length) setTimeout(() => renderMap(state.products), 80);
 }
 $("devSwitch").addEventListener("click", (e) => {

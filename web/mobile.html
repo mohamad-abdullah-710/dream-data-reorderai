@@ -65,21 +65,98 @@
           </div>
           <div class="island" id="island"><span class="island-dot"></span></div>
 
-          <!-- wallpaper for the lock and home screens (hand-made SVG: dusk over hills) -->
+          <!-- live wallpaper for the lock and home screens (hand-made animated SVG):
+               dusk over hills, delivery trucks driving to the warehouse, drifting clouds,
+               a rain cloud (weather risk), a cargo plane and twinkling stars.
+               Anchored to the bottom (YMax) so the iPad, which shows a wide strip, keeps the scene. -->
           <div class="wall" id="wall" hidden aria-hidden="true">
-            <svg viewBox="0 0 440 956" preserveAspectRatio="xMidYMid slice">
+            <svg viewBox="0 0 440 956" preserveAspectRatio="xMidYMax slice">
               <defs>
                 <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0" stop-color="#101a3a"/><stop offset=".38" stop-color="#34407a"/>
                   <stop offset=".66" stop-color="#a86c86"/><stop offset=".86" stop-color="#f0a77e"/>
                 </linearGradient>
+                <radialGradient id="sunGlow"><stop offset=".55" stop-color="#ffd2a3" stop-opacity=".55"/><stop offset="1" stop-color="#ffd2a3" stop-opacity="0"/></radialGradient>
+                <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff1b8" stop-opacity=".55"/><stop offset="1" stop-color="#fff1b8" stop-opacity="0"/></linearGradient>
+                <!-- the road the trucks drive on -->
+                <path id="road" d="M-40 852 C 60 818 130 806 200 818 S 330 856 480 826"/>
+                <!-- the plane's flight path -->
+                <path id="flight" d="M480 676 C 330 648 140 664 -50 700"/>
+                <!-- one delivery truck, drawn around (0,0) = between the wheels -->
+                <g id="truck">
+                  <path d="M10 -5 L46 -12 L46 2 Z" fill="url(#beam)"/>
+                  <rect x="-15" y="-11" width="18" height="10" rx="1.6" fill="#f3efe6"/>
+                  <rect x="-11" y="-8" width="6" height="4" rx="1" fill="#2dd4bf"/>
+                  <path d="M3 -8h5.5l3 3.5V-1H3z" fill="#ff8a3d"/>
+                  <rect x="5" y="-7" width="3.2" height="2.6" rx=".6" fill="#2a2f4a"/>
+                  <circle cx="-10" cy="0" r="2.3" fill="#111"/><circle cx="7" cy="0" r="2.3" fill="#111"/>
+                  <circle cx="11" cy="-3" r="1" fill="#fff6c9"/>
+                </g>
+                <g id="cloud">
+                  <ellipse cx="0" cy="0" rx="34" ry="11"/><ellipse cx="-12" cy="-7" rx="15" ry="11"/><ellipse cx="10" cy="-10" rx="18" ry="13"/>
+                </g>
               </defs>
+
               <rect width="440" height="956" fill="url(#sky)"/>
-              <g fill="#fff" opacity=".7"><circle cx="52" cy="90" r="1.2"/><circle cx="140" cy="160" r="1"/><circle cx="300" cy="70" r="1.4"/><circle cx="380" cy="190" r="1"/><circle cx="220" cy="240" r=".9"/><circle cx="90" cy="300" r="1"/><circle cx="350" cy="320" r=".8"/></g>
-              <circle cx="300" cy="650" r="74" fill="#ffd2a3" opacity=".85"/>
+
+              <!-- twinkling stars -->
+              <g fill="#fff">
+                <circle class="tw" cx="52" cy="90" r="1.2"/><circle class="tw d2" cx="140" cy="160" r="1"/>
+                <circle class="tw d3" cx="300" cy="70" r="1.4"/><circle class="tw d4" cx="380" cy="190" r="1"/>
+                <circle class="tw d2" cx="220" cy="240" r=".9"/><circle class="tw" cx="90" cy="300" r="1"/>
+                <circle class="tw d3" cx="350" cy="320" r=".8"/><circle class="tw d4" cx="30" cy="420" r="1"/>
+                <circle class="tw d2" cx="410" cy="470" r="1.1"/><circle class="tw" cx="170" cy="520" r=".8"/>
+                <circle class="tw d3" cx="60" cy="660" r=".9"/><circle class="tw d4" cx="400" cy="640" r="1"/>
+              </g>
+
+              <!-- setting sun with a soft breathing glow -->
+              <circle class="glow" cx="300" cy="650" r="120" fill="url(#sunGlow)"/>
+              <circle cx="300" cy="650" r="74" fill="#ffd2a3" opacity=".88"/>
+
+              <!-- cargo plane with a blinking light -->
+              <g>
+                <g fill="#1a1530" opacity=".85">
+                  <path d="M-9 0h16l4-1.6h3l-2 2.2 2 2.2h-3L7 1.2H-9z"/>
+                  <path d="M0 0.2-5 6h3L5 0.6z"/><path d="M0 0.2-5-5.6h3L5-.2z"/>
+                </g>
+                <circle class="blink" cx="-9" cy="0.6" r="1.4" fill="#ff5a5f"/>
+                <animateMotion dur="28s" repeatCount="indefinite" rotate="auto-reverse"><mpath href="#flight"/></animateMotion>
+              </g>
+
+              <!-- drifting clouds -->
+              <g transform="translate(60 612)"><use href="#cloud" class="cloud c1" fill="#d9c1d6" opacity=".55"/></g>
+              <g transform="translate(330 572) scale(.8)"><use href="#cloud" class="cloud c2" fill="#c7aac7" opacity=".45"/></g>
+
+              <!-- rain cloud: the weather risk -->
+              <g transform="translate(105 596)">
+                <g class="raincloud">
+                  <g class="rain" stroke="#b9d4ff" stroke-width="1.3" stroke-linecap="round" opacity=".8">
+                    <path class="drop" d="M-18 6v7"/><path class="drop r2" d="M-6 8v7"/><path class="drop r3" d="M6 6v7"/>
+                    <path class="drop r4" d="M18 8v7"/><path class="drop r2" d="M-12 10v7"/><path class="drop r3" d="M12 10v7"/>
+                  </g>
+                  <use href="#cloud" fill="#7d6b98"/>
+                </g>
+              </g>
+
+              <!-- hills -->
               <path d="M0 690 C 80 640 150 650 220 690 S 360 640 440 670 V 956 H 0 Z" fill="#6b4f80"/>
               <path d="M0 760 C 90 700 170 720 250 760 S 380 720 440 740 V 956 H 0 Z" fill="#43345f"/>
+
+              <!-- the warehouse the trucks drive to (lit windows, pulsing roof light) -->
+              <g transform="translate(370 726)">
+                <path d="M-26 0V-20l13-8 13 8 13-8 13 8V0z" fill="#2c2347"/>
+                <g fill="#ffd27a"><rect x="-20" y="-12" width="6" height="5" rx="1"/><rect x="-7" y="-12" width="6" height="5" rx="1" class="win"/><rect x="6" y="-12" width="6" height="5" rx="1"/><rect x="18" y="-12" width="5" height="5" rx="1" class="win d2"/></g>
+                <circle class="beacon" cx="0" cy="-29" r="2.2" fill="#2dd4bf"/>
+              </g>
+
               <path d="M0 830 C 110 780 200 800 290 840 S 400 810 440 820 V 956 H 0 Z" fill="#251d3c"/>
+
+              <!-- road with moving lane marks, and two trucks driving on it -->
+              <use href="#road" fill="none" stroke="#3a2f57" stroke-width="9" stroke-linecap="round"/>
+              <use href="#road" class="lanes" fill="none" stroke="#f7d9a0" stroke-width="1.2" stroke-dasharray="7 9" opacity=".7"/>
+              <use href="#truck" transform="scale(1.35)"><animateMotion dur="16s" repeatCount="indefinite" rotate="auto"><mpath href="#road"/></animateMotion></use>
+              <use href="#truck" transform="scale(1.35)"><animateMotion dur="16s" begin="-8s" repeatCount="indefinite" rotate="auto"><mpath href="#road"/></animateMotion></use>
+
               <path d="M0 900 C 120 860 240 880 440 870 V 956 H 0 Z" fill="#120f22"/>
             </svg>
           </div>
