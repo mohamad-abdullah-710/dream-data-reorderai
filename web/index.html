@@ -11,10 +11,15 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div class="login-page" id="loginPage" hidden></div>
   <!-- animated background -->
   <div class="bg" aria-hidden="true">
     <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
     <div class="grid-overlay"></div>
+    <div class="floaters">
+      <i class="f1"></i><i class="f2"></i><i class="f3"></i><i class="f4"></i>
+      <i class="f5"></i><i class="f6"></i><i class="f7"></i><i class="f8"></i>
+    </div>
   </div>
 
   <header class="topbar">
@@ -30,15 +35,21 @@
       <select class="chip cur-select" id="curSelect" aria-label="Currency"><option>USD</option></select>
       <span class="chip" id="modelChip" data-icon="bot">AI</span>
       <span class="chip muted" id="updated">Loading…</span>
-      <a class="btn ghost" href="/mobile" data-icon="phone" style="text-decoration:none">Phone app</a>
+      <a class="btn ghost" href="/mobile?from=desktop" data-icon="phone" style="text-decoration:none">Phone app</a>
+      <button class="btn ghost" id="adminBtn" data-icon="user" hidden><span>Account</span></button>
       <button class="btn ghost" id="refreshBtn" data-icon="refresh">Refresh</button>
       <button class="btn primary" id="askBtn" data-icon="sparkles">Ask ReorderAI</button>
     </div>
   </header>
 
   <main class="wrap">
-    <section class="hero">
-      <div>
+    <section class="hero banner">
+      <svg class="waves" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
+        <path class="w1" d="M0,64 C240,112 480,16 720,56 C960,96 1200,24 1440,60 L1440,120 L0,120 Z"/>
+        <path class="w2" d="M0,80 C260,40 520,110 760,76 C1000,42 1240,100 1440,72 L1440,120 L0,120 Z"/>
+      </svg>
+      <span class="hero-shape s1"></span><span class="hero-shape s2"></span><span class="hero-shape s3"></span>
+      <div class="hero-text">
         <h1>Know what will run out <em>before</em> it runs out.</h1>
         <p>ReorderAI watches live weather at every supplier, compares it with your stock,
           and drafts purchase orders for you to approve.</p>
@@ -155,6 +166,8 @@
   <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
   <script src="icons.js"></script>
   <script src="currency.js"></script>
+  <script src="appicons.js"></script>
+  <script src="account.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

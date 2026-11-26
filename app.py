@@ -5,7 +5,7 @@ live supplier weather, stock-out risk, draft purchase orders with
 approve / reject, a what-if simulator and an AI assistant chat.
 
 Run from the project root:   python app.py
-Then open:                   http://127.0.0.1:8080
+Then open:                   http://localhost:8080
 
 Only uses packages that are already installed with google-adk.
 """
@@ -42,6 +42,7 @@ from reorder_agent.agent import (  # noqa: E402
     INVENTORY,
     MODEL,
     calculate_risk,
+    forecast_demand,
     get_weather_risk,
     root_agent,
 )
@@ -50,9 +51,36 @@ from reorder_agent.agent import (  # noqa: E402
 TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css",
          ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon"}
 
+# The online version sets DISABLE_CHAT=1: the AI chat is off and no API key is needed.
+CHAT_ENABLED = os.getenv("DISABLE_CHAT", "").strip() not in ("1", "true", "yes")
+
 APP_NAME = "reorderai"
 USER_ID = "demo-user"
 CACHE_SECONDS = 600
+
+# ---------------------------------------------------------------
+# Accounts (sign up / log in / Google) live in auth.py. They are only used when
+# REQUIRE_LOGIN=1 (the online version). On your own laptop everything stays open.
+# ---------------------------------------------------------------
+import auth  # noqa: E402
+
+LOGIN_MAX_FAILS = 5          # wrong logins allowed per visitor ...
+LOGIN_WINDOW_SECONDS = 600   # ... within 10 minutes, then they must wait
+_login_fails = {}            # visitor ip -> [times of failed logins / sign ups]
+_auth_lock = threading.Lock()
+
+
+def login_blocked(ip: str) -> bool:
+    with _auth_lock:
+        recent = [t for t in _login_fails.get(ip, []) if time.time() - t < LOGIN_WINDOW_SECONDS]
+        _login_fails[ip] = recent
+        return len(recent) >= LOGIN_MAX_FAILS
+
+
+def note_login_fail(ip: str):
+    with _auth_lock:
+        _login_fails.setdefault(ip, []).append(time.time())
+
 
 # ---------------------------------------------------------------
 # Live data (weather + risk), cached so the page loads fast
@@ -144,6 +172,7 @@ def _analyse(product: dict) -> dict:
         "weather": weather,
         "weather_ok": "error" not in weather,
         "forecast": _forecast(product),
+        "demand": forecast_demand(product["name"]),
         "risk": risk,
         "order_value": round(risk["suggested_order_quantity"] * product.get("unit_cost", 0), 2),
     }
@@ -185,7 +214,7 @@ def build_dashboard(force: bool = False) -> dict:
         **data,
         "products": products,
         "model": MODEL,
-        "ai_ready": bool(os.getenv("GOOGLE_API_KEY")),
+        "ai_ready": CHAT_ENABLED and bool(os.getenv("GOOGLE_API_KEY")),
     }
 
 
@@ -248,6 +277,13 @@ def _friendly_error(err: Exception) -> str:
 
 
 def chat(session_id: str, message: str) -> dict:
+    if not CHAT_ENABLED:
+        # Online version (DISABLE_CHAT=1): no Gemini calls, so no API key is needed or used.
+        return {
+            "reply": "The AI assistant is turned off in the online version. Everything else works: "
+                     "stock, orders, the storm demo and the map. The chat runs on the owner's laptop.",
+            "tools": [], "error": True,
+        }
     try:
         future = asyncio.run_coroutine_threadsafe(_chat(session_id, message), _loop)
         return future.result(timeout=180)
@@ -263,30 +299,110 @@ class Handler(BaseHTTPRequestHandler):
         if "/api/" in (args[0] if args else ""):
             sys.stdout.write("  " + (fmt % args) + "\n")
 
-    def _send(self, code: int, body: bytes, content_type: str):
+    def _send(self, code: int, body: bytes, content_type: str, cookie: str = None):
         self.send_response(code)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
         self.end_headers()
         self.wfile.write(body)
 
-    def _json(self, data, code: int = 200):
-        self._send(code, json.dumps(data).encode("utf-8"), "application/json; charset=utf-8")
+    def _json(self, data, code: int = 200, cookie: str = None):
+        self._send(code, json.dumps(data).encode("utf-8"), "application/json; charset=utf-8", cookie)
+
+    # ---- who is asking ----
+    def _client_ip(self) -> str:
+        # Behind a tunnel or proxy the real visitor address is the last X-Forwarded-For entry
+        # (added by the proxy itself, so a visitor cannot fake it).
+        forwarded = self.headers.get("X-Forwarded-For")
+        if forwarded:
+            return forwarded.split(",")[-1].strip()
+        return self.client_address[0]
+
+    def _user(self):
+        """The logged-in account (a database row), or None."""
+        if not auth.ACCOUNTS_ENABLED:
+            return None
+        # Read the cookie header by hand: Python's SimpleCookie gives up on the whole header
+        # when another cookie (like Google's "g_state" JSON) has unusual characters.
+        for part in self.headers.get("Cookie", "").split(";"):
+            name, _, value = part.strip().partition("=")
+            if name == auth.COOKIE_NAME and value:
+                return auth.user_from_session(value.strip('"'))
+        return None
+
+    def _is_admin(self, user=None) -> bool:
+        if not auth.ACCOUNTS_ENABLED:
+            return True  # your own laptop: no login, everything open
+        return auth.is_admin(user if user is not None else self._user())
+
+    def _cookie(self, value: str, max_age: int) -> str:
+        cookie = "%s=%s; Path=/; HttpOnly; SameSite=Lax; Max-Age=%d" % (auth.COOKIE_NAME, value, max_age)
+        if self.headers.get("X-Forwarded-Proto", "") == "https":
+            cookie += "; Secure"  # only sent over HTTPS
+        return cookie
+
+    def _me(self, user=None) -> dict:
+        if not auth.ACCOUNTS_ENABLED:
+            return {"accounts": False, "logged_in": True, "user": None, "admin": True,
+                    "auth_required": False, "google_client_id": "", "chat_limit": None, "chat_left": None}
+        user = user if user is not None else self._user()
+        admin = auth.is_admin(user)
+        limited = bool(user) and not admin
+        return {
+            "accounts": True,
+            "auth_required": True,
+            "logged_in": bool(user),
+            "user": auth.public_user(user),
+            "admin": admin,
+            "google_client_id": auth.GOOGLE_CLIENT_ID,
+            "chat_limit": auth.CHAT_DAILY_LIMIT if limited else None,
+            "chat_left": auth.chat_left(user) if limited else None,
+        }
 
     def _body(self) -> dict:
         length = int(self.headers.get("Content-Length") or 0)
-        if not length:
+        if not length or length > 100_000:
             return {}
         try:
             return json.loads(self.rfile.read(length).decode("utf-8"))
         except ValueError:
             return {}
 
+    def _logged_in_response(self, user):
+        cookie = self._cookie(auth.make_session(user), auth.SESSION_DAYS * 86400)
+        return self._json({"ok": True, **self._me(user)}, cookie=cookie)
+
     def do_GET(self):
         path = self.path.split("?")[0]
+        host = self.headers.get("Host", "")
+        if host.startswith("127.0.0.1:") and not path.startswith("/api/"):
+            # Same app, but the browser keeps a separate login for each address: use one.
+            self.send_response(302)
+            self.send_header("Location", "http://localhost:" + host.split(":", 1)[1] + self.path)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if path == "/api/dashboard":
-            return self._json(build_dashboard(force="refresh=1" in self.path))
+            user = self._user()
+            if auth.ACCOUNTS_ENABLED and not user:
+                return self._json({"error": "login_required", **self._me(user)}, 401)
+            return self._json({**build_dashboard(force="refresh=1" in self.path), **self._me(user)})
+        if path == "/api/me":
+            return self._json(self._me())
+        if path == "/api/orders/history":
+            if auth.ACCOUNTS_ENABLED and not self._user():
+                return self._json({"error": "login_required"}, 401)
+            return self._json({"history": auth.order_history()})
+        if path == "/api/admin/users":
+            user = self._user()
+            if not auth.ACCOUNTS_ENABLED:
+                return self._json({"error": "accounts_off"}, 404)
+            if not self._is_admin(user):
+                return self._json({"error": "admin_only"}, 403)
+            return self._json(auth.list_users())
         if path == "/api/rates":
             return self._json(get_rates())
         if path == "/":
@@ -314,6 +430,50 @@ class Handler(BaseHTTPRequestHandler):
             except (KeyError, ValueError, TypeError):
                 return self._json({"error": "bad input"}, 400)
 
+        # ---- accounts ----
+        if path.startswith("/api/auth/"):
+            if not auth.ACCOUNTS_ENABLED:
+                return self._json({"ok": True, **self._me()})
+            if path == "/api/auth/logout":
+                logged_out = {"ok": True, "accounts": True, "auth_required": True, "logged_in": False,
+                              "user": None, "admin": False, "google_client_id": auth.GOOGLE_CLIENT_ID,
+                              "chat_limit": None, "chat_left": None}
+                return self._json(logged_out, cookie=self._cookie("", 0))
+            ip = self._client_ip()
+            if login_blocked(ip):
+                return self._json({"error": "too_many", "wait_minutes": LOGIN_WINDOW_SECONDS // 60}, 429)
+            if path == "/api/auth/signup":
+                user, error = auth.signup(body.get("email"), str(body.get("password") or ""), body.get("name"))
+            elif path == "/api/auth/login":
+                user, error = auth.login(body.get("email"), str(body.get("password") or ""))
+            elif path == "/api/auth/google":
+                user, error = auth.google_login(str(body.get("credential") or ""))
+            else:
+                return self._json({"error": "not found"}, 404)
+            if error:
+                if error in ("wrong_login", "google_failed"):
+                    note_login_fail(ip)
+                    time.sleep(1)  # slows down password guessing
+                return self._json({"error": error}, 400 if error != "wrong_login" else 401)
+            return self._logged_in_response(user)
+
+        # Everything below needs a logged-in account (when accounts are on).
+        user = self._user()
+        if auth.ACCOUNTS_ENABLED and not user:
+            return self._json({"error": "login_required"}, 401)
+
+        # Changing orders and the storm demo is for admins only.
+        if path in ("/api/orders", "/api/storm") and not self._is_admin(user):
+            return self._json({"error": "admin_only"}, 403)
+
+        if path == "/api/me/name":
+            if not auth.ACCOUNTS_ENABLED:
+                return self._json({"error": "accounts_off"}, 400)
+            changed, err = auth.set_name(user, body.get("name"))
+            if err:
+                return self._json({"error": err}, 400)
+            return self._json({"ok": True, **self._me(changed)})
+
         if path == "/api/orders":
             name, action = body.get("name"), body.get("action")
             if name not in {p["name"] for p in INVENTORY} or action not in ("approve", "reject", "reset"):
@@ -326,6 +486,13 @@ class Handler(BaseHTTPRequestHandler):
                         "status": "approved" if action == "approve" else "rejected",
                         "at": datetime.now().strftime("%H:%M"),
                     }
+            # Save the decision in the order history (same numbers the dashboard shows).
+            product = next((p for p in build_dashboard()["products"] if p["name"] == name), None)
+            if product:
+                who = auth.public_user(user)["name"] if user else "Admin"
+                auth.log_order(name, {"approve": "approved", "reject": "rejected", "reset": "undone"}[action],
+                               product["risk"]["suggested_order_quantity"], product["order_value"],
+                               product["risk"]["risk_level"], who)
             return self._json({"ok": True})
 
         if path == "/api/storm":
@@ -343,28 +510,46 @@ class Handler(BaseHTTPRequestHandler):
             message = (body.get("message") or "").strip()
             if not message:
                 return self._json({"error": "empty message"}, 400)
-            return self._json(chat(body.get("session_id") or uuid.uuid4().hex, message))
+            limited = CHAT_ENABLED and auth.ACCOUNTS_ENABLED and not self._is_admin(user)
+            if limited and not auth.use_chat_message(user):
+                return self._json({
+                    "reply": "You have used your %d free AI messages for today. They reset tomorrow." % auth.CHAT_DAILY_LIMIT,
+                    "tools": [], "error": True, "limit": True, "chat_left": 0,
+                })
+            result = chat(body.get("session_id") or uuid.uuid4().hex, message)
+            if limited:
+                result["chat_left"] = auth.chat_left(user)
+            return self._json(result)
 
         return self._json({"error": "not found"}, 404)
 
 
 def main():
     port = int(os.getenv("PORT", "8080"))
+    # 127.0.0.1 = only this computer (default). VS Code port forwarding still works with it,
+    # because the tunnel connects from this computer.
+    host = os.getenv("HOST", "127.0.0.1")
     for candidate in range(port, port + 10):
         try:
-            server = ThreadingHTTPServer(("127.0.0.1", candidate), Handler)
+            server = ThreadingHTTPServer((host, candidate), Handler)
             break
         except OSError:
             continue
     else:
         sys.exit("No free port found between %d and %d." % (port, port + 9))
 
-    url = "http://127.0.0.1:%d" % server.server_address[1]
+    url = "http://localhost:%d" % server.server_address[1]
     print("")
     print("  ReorderAI dashboard is running")
     print("  Open: " + url)
     print("  Phone app: " + url + "/mobile")
-    print("  AI model: " + MODEL + ("" if os.getenv("GOOGLE_API_KEY") else "  (no API key found)"))
+    if auth.ACCOUNTS_ENABLED:
+        print("  Accounts: login required (admins: %d, Google sign-in: %s)"
+              % (len(auth.ADMIN_EMAILS), "on" if auth.GOOGLE_CLIENT_ID else "off"))
+    if CHAT_ENABLED:
+        print("  AI model: " + MODEL + ("" if os.getenv("GOOGLE_API_KEY") else "  (no API key found)"))
+    else:
+        print("  AI chat: turned off (DISABLE_CHAT=1)")
     print("  Press Ctrl+C to stop")
     print("")
     if "--no-browser" not in sys.argv:

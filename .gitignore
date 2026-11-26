@@ -22,3 +22,6 @@ Thumbs.db
 
 # Local test scripts
 test_models.py
+
+# Local database: accounts and order history
+data/

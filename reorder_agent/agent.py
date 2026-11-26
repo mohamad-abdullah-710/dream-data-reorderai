@@ -1,4 +1,6 @@
 import os
+import random
+from datetime import date, timedelta
 
 import requests
 from google.adk.agents import Agent
@@ -109,7 +111,74 @@ def calculate_risk(stock: int, daily_usage: int, lead_time_days: int, expected_d
 
 
 # ---------------------------------------------------------------
-# 5. THE AGENT
+# 5. TOOL: demand forecast (math in Python, not the LLM)
+# ---------------------------------------------------------------
+HISTORY_DAYS = 28
+# Some products sell more on weekends, some less (Mon=0 ... Sun=6).
+WEEKEND_FACTOR = {"coffee": 1.25, "flour": 1.15, "oil": 1.1, "grain": 0.95, "box": 0.7}
+
+
+def usage_history(product_name: str) -> list:
+    """Sample daily usage for the last 28 days. Until real sales data is connected
+    (Cloud SQL), it is simulated around the product's daily_usage, always the same
+    for the same day, with a weekend pattern and a small trend."""
+    product = next((p for p in INVENTORY if p["name"].lower() == product_name.lower()), None)
+    if product is None:
+        return []
+    base = product["daily_usage"]
+    weekend = WEEKEND_FACTOR.get(product.get("category"), 1.0)
+    rng = random.Random(product["name"] + date.today().isoformat())
+    trend = rng.uniform(-0.12, 0.18)  # whole month: -12% ... +18%
+    history = []
+    for i in range(HISTORY_DAYS):
+        day = date.today() - timedelta(days=HISTORY_DAYS - i)
+        factor = weekend if day.weekday() >= 5 else 1.0
+        growth = 1 + trend * (i - HISTORY_DAYS) / HISTORY_DAYS  # ends at today's level
+        value = base * factor * growth * rng.uniform(0.85, 1.15)
+        history.append({"date": day.isoformat(), "units": max(0, round(value))})
+    return history
+
+
+def forecast_demand(product_name: str) -> dict:
+    """Forecasts how many units of one product will be used in the next 7 days.
+    Uses the last 28 days of usage: the average for each weekday, adjusted by the
+    trend (last 14 days compared with the 14 days before). Returns the daily
+    forecast, the 7-day total, the trend in percent and the days of stock left
+    at the forecast usage."""
+    history = usage_history(product_name)
+    if not history:
+        return {"product": product_name, "error": "Product not found"}
+    product = next(p for p in INVENTORY if p["name"].lower() == product_name.lower())
+    units = [h["units"] for h in history]
+    recent, before = sum(units[-14:]), sum(units[:14])
+    trend = (recent - before) / before if before else 0.0
+    trend = max(-0.3, min(0.3, trend))  # keep it sensible
+    by_weekday = {}
+    for h in history:
+        by_weekday.setdefault(date.fromisoformat(h["date"]).weekday(), []).append(h["units"])
+    forecast = []
+    for i in range(1, 8):
+        day = date.today() + timedelta(days=i - 1)
+        same_day = by_weekday.get(day.weekday()) or units
+        value = sum(same_day) / len(same_day) * (1 + trend / 2)
+        forecast.append({"date": day.isoformat(), "units": round(value)})
+    total = sum(f["units"] for f in forecast)
+    avg = total / 7
+    return {
+        "product": product["name"],
+        "history": history,
+        "forecast": forecast,
+        "next_7_days_total": total,
+        "forecast_daily_average": round(avg, 1),
+        "planned_daily_usage": product["daily_usage"],
+        "trend_percent": round(trend * 100),
+        "days_of_stock_left_at_forecast": round(product["stock"] / avg, 1) if avg else 999,
+        "note": "Based on sample usage history until real sales data is connected.",
+    }
+
+
+# ---------------------------------------------------------------
+# 6. THE AGENT
 # ---------------------------------------------------------------
 # The model can be changed in reorder_agent/.env with GEMINI_MODEL=...
 # (useful when the free daily quota of one model is used up).
@@ -135,8 +204,12 @@ When the user asks you to check stock or risks:
    - Clearly mark it: "STATUS: AWAITING HUMAN APPROVAL".
 6. Never say an order was placed. You only draft orders; a human approves them.
 
+When the user asks about future demand, sales trends or how much will be used
+next week, call forecast_demand for the product(s). Say the forecast is based on
+sample usage history.
+
 For other questions (one product, one city, what-if scenarios), call only the
 tools you need. Keep answers clear and short.
 """,
-    tools=[get_inventory, get_weather_risk, calculate_risk],
+    tools=[get_inventory, get_weather_risk, calculate_risk, forecast_demand],
 )

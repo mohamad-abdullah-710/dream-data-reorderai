@@ -27,6 +27,9 @@
 <body>
   <div class="stage">
     <div class="studio-floor" aria-hidden="true"></div>
+    <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="dots" aria-hidden="true"></div>
+    <div class="stage-floaters" aria-hidden="true"><i class="f1"></i><i class="f2"></i><i class="f3"></i><i class="f4"></i><i class="f5"></i><i class="f6"></i><i class="f7"></i><i class="f8"></i></div>
 
     <header class="stage-bar">
       <div class="sbar-brand"><img src="logo.svg" alt=""><b>ReorderAI</b><span class="live"><i></i><span data-i18n="live">Live</span></span></div>
@@ -181,6 +184,9 @@
             <div class="sb-dock" id="sbDock"></div>
           </div>
 
+          <!-- log in / sign up (only when the server has accounts turned on) -->
+          <div class="auth" id="authScreen" hidden></div>
+
           <!-- splash -->
           <div class="splash" id="splash">
             <div class="splash-icon"><img src="logo.svg" alt=""></div>
@@ -257,8 +263,8 @@
               <header class="navbar"><span class="nav-title" data-i18n="tab_orders">Orders</span></header>
               <div class="scroller">
                 <div class="large-head"><h1 class="large-title" data-i18n="tab_orders">Orders</h1></div>
-                <div class="segmented two" id="orderFilter">
-                  <button class="on" data-f="pending" data-i18n="to_approve">To approve</button><button data-f="done" data-i18n="history">History</button>
+                <div class="segmented three" id="orderFilter">
+                  <button class="on" data-f="pending" data-i18n="to_approve">To approve</button><button data-f="done" data-i18n="history">History</button><button data-f="activity" data-i18n="f_activity">Activity</button>
                 </div>
                 <div id="orderList"></div>
                 <p class="footnote center" data-icon="shield"><span data-i18n="orders_note"></span></p>
@@ -283,6 +289,7 @@
                   <button data-i18n="s4"></button>
                 </div>
               </div>
+              <div class="chat-quota" id="chatQuota" hidden></div>
               <form class="composer" id="composer">
                 <input id="chatInput" data-i18n-ph="msg_ph" placeholder="Message" autocomplete="off">
                 <button class="send" data-icon="send" aria-label="Send"></button>

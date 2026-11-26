@@ -1,6 +1,6 @@
 /* ReorderAI dashboard */
 const HOME = { name: "Your warehouse", city: "Istanbul", lat: 41.01, lon: 28.98 };
-const RISK_COLOR = { HIGH: "#ff5d5d", MEDIUM: "#ffb547", LOW: "#34d399" };
+const RISK_COLOR = { HIGH: "#e5484d", MEDIUM: "#e8890c", LOW: "#12a150" };
 const RISK_ORDER = { HIGH: 0, MEDIUM: 1, LOW: 2 };
 
 const state = { data: null, map: null, mapLayer: null, sessionId: newSessionId() };
@@ -26,8 +26,22 @@ async function api(path, body) {
   const res = await fetch(path, body
     ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
     : undefined);
-  if (!res.ok) throw new Error("Request failed: " + res.status);
+  if (!res.ok) {
+    const err = new Error("Request failed: " + res.status);
+    err.status = res.status;
+    try { err.data = await res.json(); } catch (e) { err.data = {}; }
+    throw err;
+  }
   return res.json();
+}
+
+/* ---------------- accounts (only when the server has REQUIRE_LOGIN=1) ----------------
+   The login page, account menu, change name and admin page are in account.js. */
+function isAdmin() { const d = state.data; return !d || !d.accounts || d.admin; }
+
+function renderAdmin() {
+  renderAccountButton(state.data || {});
+  document.body.classList.toggle("view-only", !isAdmin());
 }
 
 function toast(text) {
@@ -69,8 +83,10 @@ async function load(force = false) {
   try {
     state.data = await api("/api/dashboard" + (force ? "?refresh=1" : ""));
     render();
+    renderAdmin();
     if (force) toast("Live data refreshed");
   } catch (e) {
+    if (e.status === 401) return showLogin(e.data);  // not logged in: show the login page
     $("updated").textContent = "Server not reachable";
   } finally {
     btn.classList.remove("spin");
@@ -88,6 +104,7 @@ function render() {
   $("drawerModel").textContent = "Gemini agent (" + d.model + ") · uses the same tools";
 
   renderKPIs(products);
+  if (!state.counted) { state.counted = true; countUp(); }
   renderMap(products);
   renderAlerts(products);
   renderTable(products);
@@ -119,7 +136,7 @@ function renderKPIs(products) {
     <div class="card kpi ${c.cls} fade-in" style="animation-delay:${i * 60}ms">
       <div class="k-icon">${icon(c.ic)}</div>
       <div class="k-label">${esc(c.label)}</div>
-      <div class="k-value">${esc(c.value)}${c.unit ? `<small>${esc(c.unit)}</small>` : ""}</div>
+      <div class="k-value"><span class="k-num">${esc(c.value)}</span>${c.unit ? `<small>${esc(c.unit)}</small>` : ""}</div>
       <div class="k-sub">${esc(c.sub)}</div>
     </div>`).join("");
 }
@@ -188,13 +205,13 @@ async function renderMap(products) {
     pins.push(`<g class="sup" data-sup="${esc(p.name)}"><title>${esc(p.supplier)} · ${esc(p.supplier_city)}</title>
       ${p.risk.risk_level === "LOW" ? "" : `<circle class="ring" cx="${a[0]}" cy="${a[1]}" r="7" fill="${c}" opacity=".5"/>`}
       <circle cx="${a[0]}" cy="${a[1]}" r="7" fill="${c}" stroke="#fff" stroke-width="2"/>
-      <text x="${right ? a[0] + 12 : a[0] - 12}" y="${a[1] + 4}" text-anchor="${right ? "start" : "end"}" fill="#e7eef8" font-size="12">${esc(p.supplier_city)}</text></g>`);
+      <text x="${right ? a[0] + 12 : a[0] - 12}" y="${a[1] + 4}" text-anchor="${right ? "start" : "end"}" style="fill:var(--text)" font-size="12">${esc(p.supplier_city)}</text></g>`);
   });
   box.innerHTML = `<svg class="map-fallback" viewBox="0 0 ${W} ${H}">
     ${land ? `<path class="land" d="${path(land)}"/>` : ""}${lanes.join("")}${pins.join("")}
-    <circle class="ring" cx="${home[0]}" cy="${home[1]}" r="8" fill="#5eead4" opacity=".5"/>
-    <circle cx="${home[0]}" cy="${home[1]}" r="8" fill="#5eead4" stroke="#fff" stroke-width="2"/>
-    <text x="${home[0] + 12}" y="${home[1] - 10}" fill="#5eead4" font-size="12" font-weight="600">${HOME.city} (warehouse)</text></svg>
+    <circle class="ring" cx="${home[0]}" cy="${home[1]}" r="8" style="fill:var(--home)" opacity=".5"/>
+    <circle cx="${home[0]}" cy="${home[1]}" r="8" style="fill:var(--home)" stroke="#fff" stroke-width="2"/>
+    <text x="${home[0] + 12}" y="${home[1] - 10}" style="fill:var(--home)" font-size="12" font-weight="600">${HOME.city} (warehouse)</text></svg>
     <div class="map-pop" id="mapPop" hidden></div>`;
 }
 
@@ -229,12 +246,12 @@ function renderSvgMap(products) {
     const c = RISK_COLOR[p.risk.risk_level];
     return `<path class="lane" d="M${x},${y} Q${cx},${cy} ${hx},${hy}" stroke="${c}" stroke-width="2" fill="none" opacity="0.8"/>
       <circle cx="${x}" cy="${y}" r="7" fill="${c}" stroke="#fff" stroke-width="2"/>
-      <text x="${x > W - 110 ? x - 11 : x + 11}" y="${y + 4}" text-anchor="${x > W - 110 ? "end" : "start"}" fill="#e7eef8" font-size="12">${esc(p.supplier_city)}</text>`;
+      <text x="${x > W - 110 ? x - 11 : x + 11}" y="${y + 4}" text-anchor="${x > W - 110 ? "end" : "start"}" style="fill:var(--text)" font-size="12">${esc(p.supplier_city)}</text>`;
   }).join("");
   $("map").innerHTML = `<svg class="map-fallback" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
-    <g stroke="rgba(148,163,184,0.12)">${grid}</g>${items}
-    <circle cx="${hx}" cy="${hy}" r="8" fill="#5eead4" stroke="#fff" stroke-width="2"/>
-    <text x="${hx + 12}" y="${hy - 8}" fill="#5eead4" font-size="12" font-weight="600">${HOME.city} (warehouse)</text></svg>`;
+    <g stroke="rgba(28,25,23,0.06)">${grid}</g>${items}
+    <circle cx="${hx}" cy="${hy}" r="8" style="fill:var(--home)" stroke="#fff" stroke-width="2"/>
+    <text x="${hx + 12}" y="${hy - 8}" style="fill:var(--home)" font-size="12" font-weight="600">${HOME.city} (warehouse)</text></svg>`;
 }
 
 /* ---------------- alerts ---------------- */
@@ -366,10 +383,21 @@ $("orders").addEventListener("click", async (e) => {
   if (!btn) return;
   const { act, name } = btn.dataset;
   if (act === "download") return downloadPo(name, btn.dataset.id);
-  btn.disabled = true;
-  await api("/api/orders", { name, action: act });
-  await load(false);
-  toast(act === "approve" ? `Order for ${name} approved` : act === "reject" ? `Order for ${name} rejected` : "Decision undone");
+  const run = async () => {
+    btn.disabled = true;
+    try {
+      await api("/api/orders", { name, action: act });
+      await load(false);
+      toast(act === "approve" ? `Order for ${name} approved` : act === "reject" ? `Order for ${name} rejected` : "Decision undone");
+    } catch (err) {
+      btn.disabled = false;
+      if (err.status === 401) return showLogin(err.data);
+      if (err.status === 403) return toast("Only an admin can approve or reject orders");
+      toast("Could not save. Is the server still running?");
+    }
+  };
+  if (!isAdmin()) return toast("Only an admin can approve or reject orders");
+  run();
 });
 
 /* ---------------- what-if simulator ---------------- */
@@ -405,7 +433,7 @@ function runSimulator() {
     const C = 2 * Math.PI * 52;
     $("simResult").innerHTML = `
       <div class="gauge">
-        <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" stroke="rgba(255,255,255,0.08)" stroke-width="10" fill="none"/>
+        <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" style="stroke:var(--track)" stroke-width="10" fill="none"/>
         <circle cx="60" cy="60" r="52" stroke="${color}" stroke-width="10" fill="none" stroke-linecap="round"
           stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - ratio)}" style="transition:stroke-dashoffset .5s, stroke .3s"/></svg>
         <div class="g-text"><div><b>${r.days_of_stock_left}</b><small>days left</small></div></div>
@@ -497,6 +525,7 @@ async function sendChat(text) {
     const tools = (res.tools || []).length
       ? `<div class="tools">${res.tools.map((t) => `<span class="tool-chip">${icon("tool")}${esc(toolLabel(t))}</span>`).join("")}</div>` : "";
     typing.innerHTML = tools + markdown(res.reply);
+    if (res.chat_left != null) typing.insertAdjacentHTML("beforeend", `<p class="quota-note">${res.chat_left} AI message${res.chat_left === 1 ? "" : "s"} left today</p>`);
     if (res.error) typing.classList.add("error");
   } catch (e) {
     typing.innerHTML = "Could not reach the server. Is <code>python app.py</code> still running?";
@@ -520,6 +549,39 @@ window.addEventListener("reorderai:currency", () => {
   fillCurrencySelect($("curSelect"));
   if (state.data) { render(); runSimulator(); }
 });
+
+/* ---------------- motion ---------------- */
+// KPI numbers run up from 0 (only the first time, and not when "reduce motion" is on).
+function countUp() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  document.querySelectorAll("#kpis .k-num").forEach((el) => {
+    const text = el.textContent;
+    const m = text.match(/[\d.,]+/);
+    if (!m) return;
+    const target = parseFloat(m[0].replace(/,/g, ""));
+    if (!isFinite(target) || target === 0) return;
+    const decimals = (m[0].split(".")[1] || "").length;
+    const start = performance.now(), dur = 1100;
+    const step = (now) => {
+      const k = Math.min(1, (now - start) / dur);
+      const v = target * (1 - Math.pow(1 - k, 3));  // ease-out
+      const shown = v.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+      el.textContent = k < 1 ? text.replace(m[0], shown) : text;
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+// Sections slide in when you scroll to them.
+(function revealOnScroll() {
+  const items = document.querySelectorAll(".wrap > section:not(.hero):not(.kpis), .foot");
+  if (!("IntersectionObserver" in window)) return;
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+  }, { threshold: 0.08 });
+  items.forEach((el) => { el.classList.add("reveal"); io.observe(el); });
+})();
 
 hydrateIcons();
 load();
