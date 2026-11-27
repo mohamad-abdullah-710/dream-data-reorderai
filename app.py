@@ -295,8 +295,13 @@ def chat(session_id: str, message: str) -> dict:
 # HTTP server
 # ---------------------------------------------------------------
 class Handler(BaseHTTPRequestHandler):
+    # Keep connections open between requests. Tunnels (VS Code port forwarding) get stuck
+    # when every file needs a new connection. Every response sends Content-Length, so this is safe.
+    protocol_version = "HTTP/1.1"
+    timeout = 60  # close idle connections after a minute
+
     def log_message(self, fmt, *args):  # keep the terminal clean
-        if "/api/" in (args[0] if args else ""):
+        if "/api/" in (str(args[0]) if args else ""):
             sys.stdout.write("  " + (fmt % args) + "\n")
 
     def _send(self, code: int, body: bytes, content_type: str, cookie: str = None):
