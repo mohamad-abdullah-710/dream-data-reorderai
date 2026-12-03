@@ -605,13 +605,15 @@ function orderCard(p, i) {
       <span class="txt"><b>${esc(p.name)}</b><small>${poId(p)} · ${esc(p.supplier)}</small></span>
       <span class="pill ${r.risk_level}">${riskName(r.risk_level)}</span>
     </div>
-    <div class="po-total">${money.format(p.order_value)} <small>${t("units_x", { q: r.suggested_order_quantity, c: money.format(p.unit_cost) })}</small></div>
+    <div class="po-total">${money.format(p.order_value)} <small>${t("units_x", { q: p.order_qty ?? r.suggested_order_quantity, c: money.format(p.unit_cost) })}</small></div>
     <div class="po-facts">
       <div><small>${t("ships_from")}</small><b>${esc(p.supplier_city)}</b></div>
       <div><small>${t("arrives_in")}</small><b>${days(r.days_until_new_order_arrives)}</b></div>
       <div><small>${t("stock_left")}</small><b>${days(r.days_of_stock_left)}</b></div>
     </div>
-    ${st === "pending" ? `<p class="po-why">${esc(why)}</p>` : ""}
+    ${st === "pending" ? (p.ai_draft
+      ? `<p class="po-why ai">${icon("bot")}<span><b>${t("ai_drafted")}</b> ${esc(p.ai_draft.reason)}</span></p>`
+      : `<p class="po-why">${esc(why)}</p>`) : ""}
     ${bottom}
   </div>`;
 }
@@ -689,7 +691,7 @@ async function orderAction(act, name) {
   if (act === "approve") {
     const ok = await confirmAlert({
       title: t("approve_q"),
-      message: t("approve_msg", { q: p.risk.suggested_order_quantity, name: p.name, sup: p.supplier, v: money.format(p.order_value) }),
+      message: t("approve_msg", { q: p.order_qty ?? p.risk.suggested_order_quantity, name: p.name, sup: p.supplier, v: money.format(p.order_value) }),
       ok: t("approve"),
     });
     if (!ok) return;
@@ -727,7 +729,7 @@ function downloadPo(p) {
     "Supplier:   " + p.supplier + " (" + p.supplier_city + ")",
     "Ship to:    " + HOME.name + ", " + HOME.city,
     "Product:    " + p.name,
-    "Quantity:   " + r.suggested_order_quantity + " units",
+    "Quantity:   " + (p.order_qty ?? r.suggested_order_quantity) + " units",
     "Unit cost:  " + money.format(p.unit_cost) + (activeCurrency() !== "USD" ? " (" + money.usd(p.unit_cost) + ")" : ""),
     "Total:      " + money.format(p.order_value) + (activeCurrency() !== "USD" ? " (" + money.usd(p.order_value) + ")" : ""),
     "Risk:       " + r.risk_level + " (" + r.days_of_stock_left + " days of stock left)",
@@ -792,6 +794,8 @@ function openDetail(name, keepScroll = false) {
     <p class="footnote">${t("chart_note")}</p>
 
     ${p.demand && !p.demand.error ? demandHtml(p) : ""}
+
+    ${p.market ? marketHtml(p) : ""}
 
     <h3 class="section">${t("wx7")} <span class="section-note">${esc(p.supplier_city)}</span></h3>
     ${fc.length ? `<div class="forecast">${fc.map((d) => {
@@ -862,6 +866,30 @@ function stockChart(p) {
 
 /* Demand forecast: 28 days of usage (grey) and the 7-day forecast (coloured).
    All numbers come from forecast_demand() in Python. */
+// Currency, world market price and supplier news (all calculated in Python on the server).
+function marketHtml(p) {
+  const m = p.market || {};
+  const fx = m.currency || {}, cm = m.commodity || {}, nw = m.news || {};
+  const pc = (n) => (n > 0 ? "+" : "") + n + "%";
+  const pill = (level, text) => `<span class="pill ${level || "LOW"}">${esc(text)}</span>`;
+  const fxPill = fx.error ? pill("LOW", t("m_none")) : fx.currency === "USD" ? pill("LOW", "USD")
+    : pill(fx.cost_risk, t("m_cost", { c: fx.currency, p: pc(fx.cost_change_percent) }));
+  const cmPill = cm.error ? pill("LOW", t("m_none")) : !cm.available ? pill("LOW", t("m_untracked"))
+    : pill(cm.price_risk, t("m_30d", { p: pc(cm.change_percent) }));
+  const nwPill = nw.error ? pill("LOW", t("m_none")) : pill(nw.news_risk, t("m_news_n", { n: nw.risky_headlines }));
+  const heads = (nw.headlines || []).slice(0, 3).map((h) =>
+    `<li><a href="${esc(h.link)}" target="_blank" rel="noopener noreferrer">${esc(h.title)}</a><small>${esc(h.source)}</small></li>`).join("");
+  return `
+    <h3 class="section">${t("market_title")}</h3>
+    <div class="group market-list">
+      <div class="row"><span class="ci green">${icon("coins")}</span><span class="txt">${t("m_currency")}</span>${fxPill}</div>
+      <div class="row"><span class="ci orange">${icon("trending")}</span><span class="txt">${t("m_price")}${cm.available ? `<small>${esc(cm.market)}</small>` : ""}</span>${cmPill}</div>
+      <div class="row"><span class="ci blue">${icon("globe")}</span><span class="txt">${t("m_news")}</span>${nwPill}</div>
+      ${heads ? `<ul class="m-heads">${heads}</ul>` : ""}
+    </div>
+    <p class="footnote">${t("market_note")}</p>`;
+}
+
 function demandHtml(p) {
   const d = p.demand;
   const past = d.history, next = d.forecast;
@@ -923,7 +951,7 @@ async function shareReport(only) {
     t("report_title") + " · " + new Date().toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" }),
     "",
     ...list.map((p) => `• ${p.name}: ${riskName(p.risk.risk_level)} · ${t("row_sub", { d: p.risk.days_of_stock_left, l: p.risk.days_until_new_order_arrives })}` +
-      (p.order_status === "pending" ? ` · ${t("units_x", { q: p.risk.suggested_order_quantity, c: money.format(p.unit_cost) })} = ${money.format(p.order_value)}` : "")),
+      (p.order_status === "pending" ? ` · ${t("units_x", { q: p.order_qty ?? p.risk.suggested_order_quantity, c: money.format(p.unit_cost) })} = ${money.format(p.order_value)}` : "")),
   ];
   const text = lines.join("\n");
   try {

@@ -108,6 +108,7 @@ function render() {
   renderMap(products);
   renderAlerts(products);
   renderTable(products);
+  renderMarket(products);
   renderOrders(products);
   renderSimulatorOptions(products);
 }
@@ -346,12 +347,14 @@ function renderOrders(products) {
         <span class="badge ${r.risk_level}">${r.risk_level}</span>
       </div>
       <div class="po-grid">
-        <div><small>Quantity</small><b>${r.suggested_order_quantity}</b></div>
+        <div><small>Quantity</small><b>${p.order_qty}</b></div>
         <div><small>Est. cost</small><b>${money.format(p.order_value)}</b></div>
         <div><small>Ship from</small><b>${esc(p.supplier_city)}</b></div>
         <div><small>Arrives in</small><b>${r.days_until_new_order_arrives} d</b></div>
       </div>
-      <p class="po-reason">Only ${r.days_of_stock_left} days of stock left, but delivery takes ${p.lead_time_days} days${delayOf(p) ? ` + ${delayOf(p)} day weather delay` : ""}. Quantity covers delivery time plus 14 days of buffer.</p>
+      ${p.ai_draft
+        ? `<p class="po-reason ai">${icon("bot")}<span><b>Drafted by the procurement agent</b> · ${esc(p.ai_draft.drafted_at)}<br>${esc(p.ai_draft.reason)}</span></p>`
+        : `<p class="po-reason">Only ${r.days_of_stock_left} days of stock left, but delivery takes ${p.lead_time_days} days${delayOf(p) ? ` + ${delayOf(p)} day weather delay` : ""}. Quantity covers delivery time plus 14 days of buffer.</p>`}
       <div class="po-actions">${actions}</div>
     </div>`;
   }).join("");
@@ -365,7 +368,7 @@ function downloadPo(name, id) {
     "Supplier:   " + p.supplier + " (" + p.supplier_city + ")",
     "Ship to:    " + HOME.name + ", " + HOME.city,
     "Product:    " + p.name,
-    "Quantity:   " + r.suggested_order_quantity + " units",
+    "Quantity:   " + p.order_qty + " units",
     "Unit cost:  " + money.format(p.unit_cost) + (activeCurrency() !== "USD" ? " (" + money.usd(p.unit_cost) + ")" : ""),
     "Total:      " + money.format(p.order_value) + (activeCurrency() !== "USD" ? " (" + money.usd(p.order_value) + ")" : ""),
     "Risk:       " + r.risk_level + " (" + r.days_of_stock_left + " days of stock left)",
@@ -398,6 +401,79 @@ $("orders").addEventListener("click", async (e) => {
   };
   if (!isAdmin()) return toast("Only an admin can approve or reject orders");
   run();
+});
+
+/* ---------------- market & demand signals ---------------- */
+function signal(level, text) {
+  return `<span class="sig ${level || "LOW"}">${esc(text)}</span>`;
+}
+
+function pct(n) { return (n > 0 ? "+" : "") + n + "%"; }
+
+function renderMarket(products) {
+  const d = state.data;
+  const s = d.sales || {};
+  $("salesInfo").textContent = s.rows
+    ? `Sales data: ${s.uploaded ? "your file" : "sample file"} · ${s.rows} rows · up to ${s.last_day}`
+    : "Sales data: none (simulated)";
+  $("salesUpload").hidden = !isAdmin();
+  $("salesReset").hidden = !isAdmin() || !s.uploaded;
+
+  $("market").innerHTML = products.map((p, i) => {
+    const m = p.market || {};
+    const fx = m.currency || {}, cm = m.commodity || {}, nw = m.news || {}, dm = p.demand || {};
+    const hist = (dm.history || []).slice(-14), fc = dm.forecast || [];
+    const top = Math.max(1, ...hist.map((h) => h.units), ...fc.map((f) => f.units));
+    const bars = hist.map((h) => `<i style="height:${(h.units / top) * 100}%" title="${esc(h.date)}: ${h.units} sold"></i>`).join("")
+      + fc.map((f) => `<i class="f" style="height:${(f.units / top) * 100}%" title="${esc(f.date)}: forecast ${f.units}"></i>`).join("");
+    const above = dm.forecast_daily_average > dm.planned_daily_usage * 1.1;
+    const fxRow = fx.error ? signal("LOW", "no data")
+      : fx.currency === "USD" ? signal("LOW", "USD")
+      : signal(fx.cost_risk, `${fx.currency} ${pct(fx.cost_change_percent)} cost`);
+    const cmRow = cm.error ? signal("LOW", "no data")
+      : !cm.available ? signal("LOW", "not tracked")
+      : signal(cm.price_risk, `${pct(cm.change_percent)} in 30 d`);
+    const nwRow = nw.error ? signal("LOW", "no data") : signal(nw.news_risk, `${nw.risky_headlines} headline${nw.risky_headlines === 1 ? "" : "s"}`);
+    const heads = (nw.headlines || []).slice(0, 2).map((h) =>
+      `<li><a href="${esc(h.link)}" target="_blank" rel="noopener noreferrer">${esc(h.title)}</a><small>${esc(h.source)}</small></li>`).join("");
+    return `<article class="mk fade-in" style="animation-delay:${i * 50}ms">
+      <header><div class="p-icon">${icon(p.category)}</div><div><b>${esc(p.name)}</b><small>${esc(p.supplier)} · ${esc(p.supplier_city)}</small></div></header>
+      <div class="mk-demand">
+        <div class="mk-bars" title="Grey: units sold (last 14 days) · colour: forecast (next 7 days)">${bars}</div>
+        <div class="mk-num"><b>${dm.next_7_days_total ?? "–"}</b><small>units next 7 days</small>
+          ${signal(above ? "MEDIUM" : "LOW", `trend ${pct(dm.trend_percent ?? 0)}`)}</div>
+      </div>
+      ${above ? `<p class="mk-warn">${icon("alert")} Selling faster than planned (${dm.forecast_daily_average}/day vs ${dm.planned_daily_usage}/day).</p>` : ""}
+      <dl class="mk-rows">
+        <div><dt>${icon("coins")}Currency</dt><dd>${fxRow}</dd></div>
+        <div><dt>${icon("trending")}Market price</dt><dd>${cmRow}</dd></div>
+        <div><dt>${icon("globe")}Supplier news</dt><dd>${nwRow}</dd></div>
+      </dl>
+      ${cm.available ? `<p class="mk-note">${esc(cm.market)}</p>` : ""}
+      ${heads ? `<ul class="mk-news">${heads}</ul>` : ""}
+    </article>`;
+  }).join("");
+  hydrateIcons($("market"));
+}
+
+$("salesUpload").addEventListener("click", () => $("salesFile").click());
+$("salesFile").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  if (file.size > 1_500_000) return toast("That file is too big (max 1.5 MB)");
+  try {
+    const res = await api("/api/sales", { csv: await file.text() });
+    toast(`Sales data loaded: ${res.rows} rows`);
+    load(true);
+  } catch (err) {
+    if (err.status === 403) return toast("Only an admin can upload sales data");
+    toast(err.data && err.data.help ? err.data.help : "Could not read that CSV file");
+  }
+});
+$("salesReset").addEventListener("click", async () => {
+  try { await api("/api/sales", { reset: true }); toast("Back to the sample sales data"); load(true); }
+  catch (err) { toast("Could not reset the sales data"); }
 });
 
 /* ---------------- what-if simulator ---------------- */
@@ -508,8 +584,9 @@ function addMessage(cls, html) {
 
 function toolLabel(t) {
   const args = Object.values(t.args || {});
-  const shown = args.length && args.length <= 2 ? args.map((a) => JSON.stringify(a)).join(", ") : args.length ? "…" : "";
-  return `${t.name}(${shown})`;
+  const shown = args.length && args.length <= 2 ? args.map((a) => JSON.stringify(a).slice(0, 40)).join(", ") : args.length ? "…" : "";
+  const who = t.agent && t.agent !== "reorder_monitor_agent" ? t.agent.replace("_agent", "") + " › " : "";
+  return `${who}${t.name}(${shown})`;
 }
 
 async function sendChat(text) {
@@ -519,12 +596,15 @@ async function sendChat(text) {
   addMessage("user", esc(text));
   $("chatInput").value = "";
   $("composer").querySelector("button").disabled = true;
-  const typing = addMessage("bot", `<div class="typing"><i></i><i></i><i></i><span>Checking inventory, weather and risk…</span></div>`);
+  const typing = addMessage("bot", `<div class="typing"><i></i><i></i><i></i><span>Agents are checking stock, weather and markets…</span></div>`);
   try {
     const res = await api("/api/chat", { message: text, session_id: state.sessionId });
     const tools = (res.tools || []).length
       ? `<div class="tools">${res.tools.map((t) => `<span class="tool-chip">${icon("tool")}${esc(toolLabel(t))}</span>`).join("")}</div>` : "";
     typing.innerHTML = tools + markdown(res.reply);
+    if ((res.tools || []).some((t) => t.name === "draft_purchase_order")) load(false);  // show the new drafts
+    if (res.model && state.data && res.model !== state.data.model)
+      typing.insertAdjacentHTML("beforeend", `<p class="quota-note">${esc(state.data.model)} was busy, so the backup model ${esc(res.model)} answered.</p>`);
     if (res.chat_left != null) typing.insertAdjacentHTML("beforeend", `<p class="quota-note">${res.chat_left} AI message${res.chat_left === 1 ? "" : "s"} left today</p>`);
     if (res.error) typing.classList.add("error");
   } catch (e) {

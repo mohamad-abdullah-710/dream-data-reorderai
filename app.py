@@ -38,13 +38,23 @@ try:
 except ImportError:
     pass
 
+from reorder_agent import agent as agent_module  # noqa: E402
 from reorder_agent.agent import (  # noqa: E402
+    AI_DRAFTS,
+    FALLBACK_MODELS,
     INVENTORY,
     MODEL,
+    TOOL_LOG,
+    build_agents,
     calculate_risk,
     forecast_demand,
+    get_commodity_price,
+    get_currency_risk,
+    get_supplier_news,
     get_weather_risk,
+    read_sales,
     root_agent,
+    sales_file,
 )
 
 # Windows sometimes maps .js to text/plain, so set the common types explicitly.
@@ -173,6 +183,11 @@ def _analyse(product: dict) -> dict:
         "weather_ok": "error" not in weather,
         "forecast": _forecast(product),
         "demand": forecast_demand(product["name"]),
+        "market": {
+            "currency": get_currency_risk(product.get("currency", "USD")),
+            "commodity": get_commodity_price(product.get("category", "")),
+            "news": get_supplier_news(product["supplier_city"]),
+        },
         "risk": risk,
         "order_value": round(risk["suggested_order_quantity"] * product.get("unit_cost", 0), 2),
     }
@@ -193,6 +208,8 @@ def build_dashboard(force: bool = False) -> dict:
         orders = dict(_orders)
     with _storms_lock:
         storms = dict(_storms)
+    with agent_module._drafts_lock:
+        drafts = dict(AI_DRAFTS)
 
     products = []
     for base in data["products"]:
@@ -204,9 +221,15 @@ def build_dashboard(force: bool = False) -> dict:
             weather_delay = p["weather"].get("expected_delay_days", 0) if p["weather_ok"] else 0
             p["risk"] = calculate_risk(p["stock"], p["daily_usage"], p["lead_time_days"], weather_delay + storm)
             p["order_value"] = round(p["risk"]["suggested_order_quantity"] * p.get("unit_cost", 0), 2)
+        # A draft saved by the procurement agent replaces the default suggestion.
+        draft = drafts.get(p["name"])
+        p["ai_draft"] = draft
+        p["order_qty"] = draft["quantity"] if draft else p["risk"]["suggested_order_quantity"]
+        if draft:
+            p["order_value"] = draft["estimated_cost_usd"]
         decision = orders.get(p["name"])
         p["order_status"] = decision["status"] if decision else (
-            "pending" if p["risk"]["risk_level"] in ("HIGH", "MEDIUM") else "none")
+            "pending" if draft or p["risk"]["risk_level"] in ("HIGH", "MEDIUM") else "none")
         p["order_decided_at"] = decision["at"] if decision else None
         products.append(p)
 
@@ -215,7 +238,47 @@ def build_dashboard(force: bool = False) -> dict:
         "products": products,
         "model": MODEL,
         "ai_ready": CHAT_ENABLED and bool(os.getenv("GOOGLE_API_KEY")),
+        "sales": sales_info(),
     }
+
+
+def sales_info() -> dict:
+    """Which sales file the forecast uses, and how much data is in it."""
+    path = sales_file()
+    sales = read_sales(path)
+    days = sorted({d for rows in sales.values() for d, _ in rows})
+    return {
+        "file": path.name,
+        "uploaded": path.parent != ROOT / "reorder_agent",
+        "products": len(sales),
+        "rows": sum(len(rows) for rows in sales.values()),
+        "first_day": days[0].isoformat() if days else None,
+        "last_day": days[-1].isoformat() if days else None,
+    }
+
+
+def save_sales(body: dict):
+    """Admin upload of a sales export (CSV: date, product, units_sold), or "reset"
+    to go back to the sample file. Returns (json, status code)."""
+    target = Path(os.getenv("DATA_DIR") or ROOT / "data") / "sales_history.csv"
+    if body.get("reset"):
+        target.unlink(missing_ok=True)
+    else:
+        text = str(body.get("csv") or "")
+        if not text.strip() or len(text) > 1_500_000:
+            return {"error": "empty_or_too_big"}, 400
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_suffix(".tmp")
+        tmp.write_text(text, encoding="utf-8")
+        sales = read_sales(tmp)
+        if not sales:
+            tmp.unlink(missing_ok=True)
+            return {"error": "bad_csv", "help": "Columns needed: date (YYYY-MM-DD), product, units_sold. "
+                                                 "Product names must match the inventory."}, 400
+        tmp.replace(target)
+    with _cache_lock:
+        _cache["time"] = 0.0  # recalculate the forecasts with the new data
+    return {"ok": True, **sales_info()}, 200
 
 
 # ---------------------------------------------------------------
@@ -223,7 +286,7 @@ def build_dashboard(force: bool = False) -> dict:
 # ---------------------------------------------------------------
 _loop = asyncio.new_event_loop()
 threading.Thread(target=_loop.run_forever, daemon=True).start()
-_runner = None
+_runners = {}  # model name -> ADK runner (a backup model gets its own set of agents)
 _session_service = None
 
 
@@ -231,15 +294,18 @@ async def _maybe_await(value):
     return await value if inspect.isawaitable(value) else value
 
 
-async def _chat(session_id: str, message: str) -> dict:
-    global _runner, _session_service
+async def _chat(session_id: str, message: str, model: str = MODEL) -> dict:
+    global _session_service
     from google.adk.runners import Runner
     from google.adk.sessions import InMemorySessionService
     from google.genai import types
 
-    if _runner is None:
+    if _session_service is None:
         _session_service = InMemorySessionService()
-        _runner = Runner(agent=root_agent, app_name=APP_NAME, session_service=_session_service)
+    if model not in _runners:
+        agent = root_agent if model == MODEL else build_agents(model)
+        _runners[model] = Runner(agent=agent, app_name=APP_NAME, session_service=_session_service)
+    _runner = _runners[model]
 
     session = await _maybe_await(
         _session_service.get_session(app_name=APP_NAME, user_id=USER_ID, session_id=session_id))
@@ -249,10 +315,9 @@ async def _chat(session_id: str, message: str) -> dict:
 
     content = types.Content(role="user", parts=[types.Part(text=message)])
     tools, final_text, all_text = [], [], []
+    TOOL_LOG.set(tools)  # every agent's tool calls are added to this list
 
     async for event in _runner.run_async(user_id=USER_ID, session_id=session_id, new_message=content):
-        for call in (event.get_function_calls() if hasattr(event, "get_function_calls") else []) or []:
-            tools.append({"name": call.name, "args": dict(call.args or {})})
         parts = event.content.parts if event.content and event.content.parts else []
         texts = [p.text for p in parts if getattr(p, "text", None) and not getattr(p, "thought", False)]
         all_text.extend(texts)
@@ -260,7 +325,7 @@ async def _chat(session_id: str, message: str) -> dict:
             final_text.extend(texts)
 
     reply = "\n".join(final_text or all_text).strip() or "I could not produce an answer. Please try again."
-    return {"reply": reply, "tools": tools}
+    return {"reply": reply, "tools": tools, "model": model}
 
 
 def _friendly_error(err: Exception) -> str:
@@ -284,11 +349,22 @@ def chat(session_id: str, message: str) -> dict:
                      "stock, orders, the storm demo and the map. The chat runs on the owner's laptop.",
             "tools": [], "error": True,
         }
-    try:
-        future = asyncio.run_coroutine_threadsafe(_chat(session_id, message), _loop)
-        return future.result(timeout=180)
-    except Exception as err:  # noqa: BLE001
-        return {"reply": _friendly_error(err), "tools": [], "error": True}
+    # Try the main model first; if Google says it is busy or used up, try the backup models.
+    started = time.time()
+    last_error = None
+    for model in [MODEL] + FALLBACK_MODELS:
+        if time.time() - started > 150:
+            break  # do not keep the visitor waiting for minutes
+        try:
+            future = asyncio.run_coroutine_threadsafe(_chat(session_id, message, model), _loop)
+            return future.result(timeout=200)
+        except Exception as err:  # noqa: BLE001
+            last_error = err
+            text = str(err)
+            if not any(code in text for code in ("503", "UNAVAILABLE", "504", "429", "RESOURCE_EXHAUSTED")):
+                break  # a real error: another model would not help
+            print("  %s is busy, trying the next model" % model, flush=True)
+    return {"reply": _friendly_error(last_error), "tools": [], "error": True}
 
 
 # ---------------------------------------------------------------
@@ -369,7 +445,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _body(self) -> dict:
         length = int(self.headers.get("Content-Length") or 0)
-        if not length or length > 100_000:
+        if not length or length > 2_000_000:
             return {}
         try:
             return json.loads(self.rfile.read(length).decode("utf-8"))
@@ -410,6 +486,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(auth.list_users())
         if path == "/api/rates":
             return self._json(get_rates())
+        if path == "/api/sales":
+            if auth.ACCOUNTS_ENABLED and not self._user():
+                return self._json({"error": "login_required"}, 401)
+            return self._json(sales_info())
         if path == "/":
             path = "/index.html"
         if path == "/mobile":
@@ -468,7 +548,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "login_required"}, 401)
 
         # Changing orders and the storm demo is for admins only.
-        if path in ("/api/orders", "/api/storm") and not self._is_admin(user):
+        if path in ("/api/orders", "/api/storm", "/api/sales") and not self._is_admin(user):
             return self._json({"error": "admin_only"}, 403)
 
         if path == "/api/me/name":
@@ -496,9 +576,12 @@ class Handler(BaseHTTPRequestHandler):
             if product:
                 who = auth.public_user(user)["name"] if user else "Admin"
                 auth.log_order(name, {"approve": "approved", "reject": "rejected", "reset": "undone"}[action],
-                               product["risk"]["suggested_order_quantity"], product["order_value"],
+                               product["order_qty"], product["order_value"],
                                product["risk"]["risk_level"], who)
             return self._json({"ok": True})
+
+        if path == "/api/sales":
+            return self._json(*save_sales(body))
 
         if path == "/api/storm":
             city, on = body.get("city"), bool(body.get("on"))

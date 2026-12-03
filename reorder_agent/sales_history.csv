@@ -1,0 +1,451 @@
+date,product,units_sold
+2026-09-04,Coffee Beans 1kg,10
+2026-09-04,Flour 50kg,11
+2026-09-04,Olive Oil 5L,9
+2026-09-04,Packaging Boxes,30
+2026-09-04,Rice 25kg,12
+2026-09-05,Coffee Beans 1kg,11
+2026-09-05,Flour 50kg,13
+2026-09-05,Olive Oil 5L,8
+2026-09-05,Packaging Boxes,23
+2026-09-05,Rice 25kg,14
+2026-09-06,Coffee Beans 1kg,14
+2026-09-06,Flour 50kg,14
+2026-09-06,Olive Oil 5L,10
+2026-09-06,Packaging Boxes,22
+2026-09-06,Rice 25kg,13
+2026-09-07,Coffee Beans 1kg,10
+2026-09-07,Flour 50kg,9
+2026-09-07,Olive Oil 5L,9
+2026-09-07,Packaging Boxes,28
+2026-09-07,Rice 25kg,15
+2026-09-08,Coffee Beans 1kg,11
+2026-09-08,Flour 50kg,9
+2026-09-08,Olive Oil 5L,8
+2026-09-08,Packaging Boxes,30
+2026-09-08,Rice 25kg,13
+2026-09-09,Coffee Beans 1kg,10
+2026-09-09,Flour 50kg,11
+2026-09-09,Olive Oil 5L,9
+2026-09-09,Packaging Boxes,29
+2026-09-09,Rice 25kg,15
+2026-09-10,Coffee Beans 1kg,9
+2026-09-10,Flour 50kg,11
+2026-09-10,Olive Oil 5L,9
+2026-09-10,Packaging Boxes,32
+2026-09-10,Rice 25kg,13
+2026-09-11,Coffee Beans 1kg,11
+2026-09-11,Flour 50kg,11
+2026-09-11,Olive Oil 5L,10
+2026-09-11,Packaging Boxes,28
+2026-09-11,Rice 25kg,15
+2026-09-12,Coffee Beans 1kg,11
+2026-09-12,Flour 50kg,14
+2026-09-12,Olive Oil 5L,10
+2026-09-12,Packaging Boxes,23
+2026-09-12,Rice 25kg,12
+2026-09-13,Coffee Beans 1kg,12
+2026-09-13,Flour 50kg,13
+2026-09-13,Olive Oil 5L,10
+2026-09-13,Packaging Boxes,25
+2026-09-13,Rice 25kg,13
+2026-09-14,Coffee Beans 1kg,11
+2026-09-14,Flour 50kg,10
+2026-09-14,Olive Oil 5L,10
+2026-09-14,Packaging Boxes,29
+2026-09-14,Rice 25kg,15
+2026-09-15,Coffee Beans 1kg,11
+2026-09-15,Flour 50kg,10
+2026-09-15,Olive Oil 5L,8
+2026-09-15,Packaging Boxes,35
+2026-09-15,Rice 25kg,15
+2026-09-16,Coffee Beans 1kg,9
+2026-09-16,Flour 50kg,10
+2026-09-16,Olive Oil 5L,7
+2026-09-16,Packaging Boxes,38
+2026-09-16,Rice 25kg,13
+2026-09-17,Coffee Beans 1kg,9
+2026-09-17,Flour 50kg,10
+2026-09-17,Olive Oil 5L,9
+2026-09-17,Packaging Boxes,29
+2026-09-17,Rice 25kg,14
+2026-09-18,Coffee Beans 1kg,11
+2026-09-18,Flour 50kg,12
+2026-09-18,Olive Oil 5L,10
+2026-09-18,Packaging Boxes,35
+2026-09-18,Rice 25kg,15
+2026-09-19,Coffee Beans 1kg,14
+2026-09-19,Flour 50kg,14
+2026-09-19,Olive Oil 5L,10
+2026-09-19,Packaging Boxes,26
+2026-09-19,Rice 25kg,12
+2026-09-20,Coffee Beans 1kg,13
+2026-09-20,Flour 50kg,11
+2026-09-20,Olive Oil 5L,10
+2026-09-20,Packaging Boxes,25
+2026-09-20,Rice 25kg,14
+2026-09-21,Coffee Beans 1kg,10
+2026-09-21,Flour 50kg,11
+2026-09-21,Olive Oil 5L,8
+2026-09-21,Packaging Boxes,30
+2026-09-21,Rice 25kg,14
+2026-09-22,Coffee Beans 1kg,9
+2026-09-22,Flour 50kg,12
+2026-09-22,Olive Oil 5L,9
+2026-09-22,Packaging Boxes,32
+2026-09-22,Rice 25kg,13
+2026-09-23,Coffee Beans 1kg,11
+2026-09-23,Flour 50kg,12
+2026-09-23,Olive Oil 5L,9
+2026-09-23,Packaging Boxes,30
+2026-09-23,Rice 25kg,15
+2026-09-24,Coffee Beans 1kg,9
+2026-09-24,Flour 50kg,10
+2026-09-24,Olive Oil 5L,8
+2026-09-24,Packaging Boxes,39
+2026-09-24,Rice 25kg,12
+2026-09-25,Coffee Beans 1kg,9
+2026-09-25,Flour 50kg,12
+2026-09-25,Olive Oil 5L,8
+2026-09-25,Packaging Boxes,32
+2026-09-25,Rice 25kg,13
+2026-09-26,Coffee Beans 1kg,14
+2026-09-26,Flour 50kg,12
+2026-09-26,Olive Oil 5L,11
+2026-09-26,Packaging Boxes,22
+2026-09-26,Rice 25kg,13
+2026-09-27,Coffee Beans 1kg,13
+2026-09-27,Flour 50kg,11
+2026-09-27,Olive Oil 5L,9
+2026-09-27,Packaging Boxes,24
+2026-09-27,Rice 25kg,14
+2026-09-28,Coffee Beans 1kg,9
+2026-09-28,Flour 50kg,10
+2026-09-28,Olive Oil 5L,9
+2026-09-28,Packaging Boxes,35
+2026-09-28,Rice 25kg,14
+2026-09-29,Coffee Beans 1kg,9
+2026-09-29,Flour 50kg,12
+2026-09-29,Olive Oil 5L,8
+2026-09-29,Packaging Boxes,34
+2026-09-29,Rice 25kg,14
+2026-09-30,Coffee Beans 1kg,11
+2026-09-30,Flour 50kg,12
+2026-09-30,Olive Oil 5L,10
+2026-09-30,Packaging Boxes,31
+2026-09-30,Rice 25kg,15
+2026-10-01,Coffee Beans 1kg,12
+2026-10-01,Flour 50kg,13
+2026-10-01,Olive Oil 5L,9
+2026-10-01,Packaging Boxes,36
+2026-10-01,Rice 25kg,13
+2026-10-02,Coffee Beans 1kg,11
+2026-10-02,Flour 50kg,10
+2026-10-02,Olive Oil 5L,8
+2026-10-02,Packaging Boxes,36
+2026-10-02,Rice 25kg,15
+2026-10-03,Coffee Beans 1kg,14
+2026-10-03,Flour 50kg,12
+2026-10-03,Olive Oil 5L,10
+2026-10-03,Packaging Boxes,23
+2026-10-03,Rice 25kg,12
+2026-10-04,Coffee Beans 1kg,11
+2026-10-04,Flour 50kg,11
+2026-10-04,Olive Oil 5L,10
+2026-10-04,Packaging Boxes,27
+2026-10-04,Rice 25kg,13
+2026-10-05,Coffee Beans 1kg,11
+2026-10-05,Flour 50kg,13
+2026-10-05,Olive Oil 5L,10
+2026-10-05,Packaging Boxes,33
+2026-10-05,Rice 25kg,13
+2026-10-06,Coffee Beans 1kg,11
+2026-10-06,Flour 50kg,12
+2026-10-06,Olive Oil 5L,8
+2026-10-06,Packaging Boxes,37
+2026-10-06,Rice 25kg,14
+2026-10-07,Coffee Beans 1kg,10
+2026-10-07,Flour 50kg,11
+2026-10-07,Olive Oil 5L,8
+2026-10-07,Packaging Boxes,35
+2026-10-07,Rice 25kg,13
+2026-10-08,Coffee Beans 1kg,9
+2026-10-08,Flour 50kg,10
+2026-10-08,Olive Oil 5L,8
+2026-10-08,Packaging Boxes,39
+2026-10-08,Rice 25kg,15
+2026-10-09,Coffee Beans 1kg,11
+2026-10-09,Flour 50kg,10
+2026-10-09,Olive Oil 5L,8
+2026-10-09,Packaging Boxes,39
+2026-10-09,Rice 25kg,15
+2026-10-10,Coffee Beans 1kg,12
+2026-10-10,Flour 50kg,14
+2026-10-10,Olive Oil 5L,10
+2026-10-10,Packaging Boxes,26
+2026-10-10,Rice 25kg,13
+2026-10-11,Coffee Beans 1kg,12
+2026-10-11,Flour 50kg,12
+2026-10-11,Olive Oil 5L,9
+2026-10-11,Packaging Boxes,23
+2026-10-11,Rice 25kg,13
+2026-10-12,Coffee Beans 1kg,9
+2026-10-12,Flour 50kg,10
+2026-10-12,Olive Oil 5L,9
+2026-10-12,Packaging Boxes,38
+2026-10-12,Rice 25kg,16
+2026-10-13,Coffee Beans 1kg,11
+2026-10-13,Flour 50kg,11
+2026-10-13,Olive Oil 5L,8
+2026-10-13,Packaging Boxes,33
+2026-10-13,Rice 25kg,13
+2026-10-14,Coffee Beans 1kg,11
+2026-10-14,Flour 50kg,13
+2026-10-14,Olive Oil 5L,9
+2026-10-14,Packaging Boxes,37
+2026-10-14,Rice 25kg,13
+2026-10-15,Coffee Beans 1kg,9
+2026-10-15,Flour 50kg,13
+2026-10-15,Olive Oil 5L,10
+2026-10-15,Packaging Boxes,40
+2026-10-15,Rice 25kg,13
+2026-10-16,Coffee Beans 1kg,11
+2026-10-16,Flour 50kg,10
+2026-10-16,Olive Oil 5L,8
+2026-10-16,Packaging Boxes,36
+2026-10-16,Rice 25kg,15
+2026-10-17,Coffee Beans 1kg,13
+2026-10-17,Flour 50kg,15
+2026-10-17,Olive Oil 5L,10
+2026-10-17,Packaging Boxes,22
+2026-10-17,Rice 25kg,14
+2026-10-18,Coffee Beans 1kg,12
+2026-10-18,Flour 50kg,12
+2026-10-18,Olive Oil 5L,11
+2026-10-18,Packaging Boxes,26
+2026-10-18,Rice 25kg,14
+2026-10-19,Coffee Beans 1kg,11
+2026-10-19,Flour 50kg,10
+2026-10-19,Olive Oil 5L,10
+2026-10-19,Packaging Boxes,40
+2026-10-19,Rice 25kg,14
+2026-10-20,Coffee Beans 1kg,11
+2026-10-20,Flour 50kg,12
+2026-10-20,Olive Oil 5L,10
+2026-10-20,Packaging Boxes,35
+2026-10-20,Rice 25kg,16
+2026-10-21,Coffee Beans 1kg,10
+2026-10-21,Flour 50kg,12
+2026-10-21,Olive Oil 5L,10
+2026-10-21,Packaging Boxes,34
+2026-10-21,Rice 25kg,12
+2026-10-22,Coffee Beans 1kg,11
+2026-10-22,Flour 50kg,13
+2026-10-22,Olive Oil 5L,10
+2026-10-22,Packaging Boxes,33
+2026-10-22,Rice 25kg,16
+2026-10-23,Coffee Beans 1kg,10
+2026-10-23,Flour 50kg,10
+2026-10-23,Olive Oil 5L,9
+2026-10-23,Packaging Boxes,32
+2026-10-23,Rice 25kg,16
+2026-10-24,Coffee Beans 1kg,13
+2026-10-24,Flour 50kg,12
+2026-10-24,Olive Oil 5L,11
+2026-10-24,Packaging Boxes,25
+2026-10-24,Rice 25kg,16
+2026-10-25,Coffee Beans 1kg,11
+2026-10-25,Flour 50kg,12
+2026-10-25,Olive Oil 5L,9
+2026-10-25,Packaging Boxes,27
+2026-10-25,Rice 25kg,14
+2026-10-26,Coffee Beans 1kg,10
+2026-10-26,Flour 50kg,11
+2026-10-26,Olive Oil 5L,9
+2026-10-26,Packaging Boxes,36
+2026-10-26,Rice 25kg,16
+2026-10-27,Coffee Beans 1kg,9
+2026-10-27,Flour 50kg,12
+2026-10-27,Olive Oil 5L,9
+2026-10-27,Packaging Boxes,42
+2026-10-27,Rice 25kg,13
+2026-10-28,Coffee Beans 1kg,11
+2026-10-28,Flour 50kg,11
+2026-10-28,Olive Oil 5L,10
+2026-10-28,Packaging Boxes,35
+2026-10-28,Rice 25kg,14
+2026-10-29,Coffee Beans 1kg,10
+2026-10-29,Flour 50kg,12
+2026-10-29,Olive Oil 5L,10
+2026-10-29,Packaging Boxes,34
+2026-10-29,Rice 25kg,15
+2026-10-30,Coffee Beans 1kg,10
+2026-10-30,Flour 50kg,12
+2026-10-30,Olive Oil 5L,9
+2026-10-30,Packaging Boxes,34
+2026-10-30,Rice 25kg,16
+2026-10-31,Coffee Beans 1kg,13
+2026-10-31,Flour 50kg,11
+2026-10-31,Olive Oil 5L,11
+2026-10-31,Packaging Boxes,24
+2026-10-31,Rice 25kg,12
+2026-11-01,Coffee Beans 1kg,13
+2026-11-01,Flour 50kg,15
+2026-11-01,Olive Oil 5L,11
+2026-11-01,Packaging Boxes,30
+2026-11-01,Rice 25kg,16
+2026-11-02,Coffee Beans 1kg,10
+2026-11-02,Flour 50kg,13
+2026-11-02,Olive Oil 5L,10
+2026-11-02,Packaging Boxes,38
+2026-11-02,Rice 25kg,16
+2026-11-03,Coffee Beans 1kg,10
+2026-11-03,Flour 50kg,12
+2026-11-03,Olive Oil 5L,9
+2026-11-03,Packaging Boxes,36
+2026-11-03,Rice 25kg,14
+2026-11-04,Coffee Beans 1kg,10
+2026-11-04,Flour 50kg,10
+2026-11-04,Olive Oil 5L,9
+2026-11-04,Packaging Boxes,39
+2026-11-04,Rice 25kg,14
+2026-11-05,Coffee Beans 1kg,9
+2026-11-05,Flour 50kg,11
+2026-11-05,Olive Oil 5L,9
+2026-11-05,Packaging Boxes,41
+2026-11-05,Rice 25kg,16
+2026-11-06,Coffee Beans 1kg,9
+2026-11-06,Flour 50kg,11
+2026-11-06,Olive Oil 5L,10
+2026-11-06,Packaging Boxes,34
+2026-11-06,Rice 25kg,14
+2026-11-07,Coffee Beans 1kg,11
+2026-11-07,Flour 50kg,14
+2026-11-07,Olive Oil 5L,10
+2026-11-07,Packaging Boxes,26
+2026-11-07,Rice 25kg,14
+2026-11-08,Coffee Beans 1kg,14
+2026-11-08,Flour 50kg,14
+2026-11-08,Olive Oil 5L,10
+2026-11-08,Packaging Boxes,27
+2026-11-08,Rice 25kg,12
+2026-11-09,Coffee Beans 1kg,11
+2026-11-09,Flour 50kg,12
+2026-11-09,Olive Oil 5L,10
+2026-11-09,Packaging Boxes,39
+2026-11-09,Rice 25kg,13
+2026-11-10,Coffee Beans 1kg,11
+2026-11-10,Flour 50kg,13
+2026-11-10,Olive Oil 5L,10
+2026-11-10,Packaging Boxes,39
+2026-11-10,Rice 25kg,14
+2026-11-11,Coffee Beans 1kg,9
+2026-11-11,Flour 50kg,13
+2026-11-11,Olive Oil 5L,10
+2026-11-11,Packaging Boxes,41
+2026-11-11,Rice 25kg,16
+2026-11-12,Coffee Beans 1kg,11
+2026-11-12,Flour 50kg,10
+2026-11-12,Olive Oil 5L,10
+2026-11-12,Packaging Boxes,39
+2026-11-12,Rice 25kg,14
+2026-11-13,Coffee Beans 1kg,10
+2026-11-13,Flour 50kg,13
+2026-11-13,Olive Oil 5L,10
+2026-11-13,Packaging Boxes,44
+2026-11-13,Rice 25kg,16
+2026-11-14,Coffee Beans 1kg,13
+2026-11-14,Flour 50kg,13
+2026-11-14,Olive Oil 5L,12
+2026-11-14,Packaging Boxes,27
+2026-11-14,Rice 25kg,13
+2026-11-15,Coffee Beans 1kg,12
+2026-11-15,Flour 50kg,15
+2026-11-15,Olive Oil 5L,11
+2026-11-15,Packaging Boxes,28
+2026-11-15,Rice 25kg,12
+2026-11-16,Coffee Beans 1kg,9
+2026-11-16,Flour 50kg,13
+2026-11-16,Olive Oil 5L,10
+2026-11-16,Packaging Boxes,37
+2026-11-16,Rice 25kg,13
+2026-11-17,Coffee Beans 1kg,11
+2026-11-17,Flour 50kg,11
+2026-11-17,Olive Oil 5L,11
+2026-11-17,Packaging Boxes,37
+2026-11-17,Rice 25kg,16
+2026-11-18,Coffee Beans 1kg,9
+2026-11-18,Flour 50kg,11
+2026-11-18,Olive Oil 5L,9
+2026-11-18,Packaging Boxes,39
+2026-11-18,Rice 25kg,16
+2026-11-19,Coffee Beans 1kg,9
+2026-11-19,Flour 50kg,12
+2026-11-19,Olive Oil 5L,11
+2026-11-19,Packaging Boxes,42
+2026-11-19,Rice 25kg,16
+2026-11-20,Coffee Beans 1kg,9
+2026-11-20,Flour 50kg,11
+2026-11-20,Olive Oil 5L,9
+2026-11-20,Packaging Boxes,40
+2026-11-20,Rice 25kg,14
+2026-11-21,Coffee Beans 1kg,12
+2026-11-21,Flour 50kg,13
+2026-11-21,Olive Oil 5L,10
+2026-11-21,Packaging Boxes,29
+2026-11-21,Rice 25kg,13
+2026-11-22,Coffee Beans 1kg,13
+2026-11-22,Flour 50kg,14
+2026-11-22,Olive Oil 5L,10
+2026-11-22,Packaging Boxes,26
+2026-11-22,Rice 25kg,16
+2026-11-23,Coffee Beans 1kg,10
+2026-11-23,Flour 50kg,12
+2026-11-23,Olive Oil 5L,9
+2026-11-23,Packaging Boxes,36
+2026-11-23,Rice 25kg,13
+2026-11-24,Coffee Beans 1kg,10
+2026-11-24,Flour 50kg,13
+2026-11-24,Olive Oil 5L,9
+2026-11-24,Packaging Boxes,38
+2026-11-24,Rice 25kg,15
+2026-11-25,Coffee Beans 1kg,11
+2026-11-25,Flour 50kg,11
+2026-11-25,Olive Oil 5L,9
+2026-11-25,Packaging Boxes,39
+2026-11-25,Rice 25kg,13
+2026-11-26,Coffee Beans 1kg,11
+2026-11-26,Flour 50kg,12
+2026-11-26,Olive Oil 5L,10
+2026-11-26,Packaging Boxes,35
+2026-11-26,Rice 25kg,14
+2026-11-27,Coffee Beans 1kg,9
+2026-11-27,Flour 50kg,12
+2026-11-27,Olive Oil 5L,10
+2026-11-27,Packaging Boxes,44
+2026-11-27,Rice 25kg,13
+2026-11-28,Coffee Beans 1kg,14
+2026-11-28,Flour 50kg,15
+2026-11-28,Olive Oil 5L,11
+2026-11-28,Packaging Boxes,30
+2026-11-28,Rice 25kg,16
+2026-11-29,Coffee Beans 1kg,11
+2026-11-29,Flour 50kg,14
+2026-11-29,Olive Oil 5L,11
+2026-11-29,Packaging Boxes,25
+2026-11-29,Rice 25kg,14
+2026-11-30,Coffee Beans 1kg,10
+2026-11-30,Flour 50kg,12
+2026-11-30,Olive Oil 5L,8
+2026-11-30,Packaging Boxes,39
+2026-11-30,Rice 25kg,17
+2026-12-01,Coffee Beans 1kg,9
+2026-12-01,Flour 50kg,14
+2026-12-01,Olive Oil 5L,10
+2026-12-01,Packaging Boxes,43
+2026-12-01,Rice 25kg,13
+2026-12-02,Coffee Beans 1kg,9
+2026-12-02,Flour 50kg,13
+2026-12-02,Olive Oil 5L,9
+2026-12-02,Packaging Boxes,38
+2026-12-02,Rice 25kg,13

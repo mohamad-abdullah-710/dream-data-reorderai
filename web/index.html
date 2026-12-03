@@ -99,6 +99,21 @@
       </div>
     </section>
 
+    <section class="card market-card">
+      <div class="card-head">
+        <h2 data-icon="trending">Market &amp; demand signals</h2>
+        <div class="sales-tools">
+          <span class="hint" id="salesInfo"></span>
+          <button class="btn small" id="salesUpload" data-icon="file" hidden>Upload sales CSV</button>
+          <button class="link" id="salesReset" hidden>Use sample data</button>
+          <input type="file" id="salesFile" accept=".csv,text/csv" hidden>
+        </div>
+      </div>
+      <p class="market-intro">Demand forecast from the sales history, the supplier's currency against the US dollar,
+        the world market price for the product and supply-chain news near the supplier.</p>
+      <div class="market-grid" id="market"><div class="skeleton line"></div></div>
+    </section>
+
     <section class="row two">
       <div class="card">
         <div class="card-head">
@@ -126,7 +141,8 @@
     </section>
 
     <footer class="foot">
-      Built with Google ADK + Gemini · Weather by Open-Meteo · Map data: Natural Earth
+      Built with Google ADK + Gemini · Weather by Open-Meteo · Exchange rates: ECB via frankfurter.dev ·
+      Market prices: Yahoo Finance · News: Google News · Map data: Natural Earth
     </footer>
   </main>
 
@@ -142,11 +158,13 @@
     </div>
     <div class="messages" id="messages">
       <div class="msg bot intro">
-        Hi! I can check your stock, supplier weather and risks, and draft purchase orders.
+        Hi! I'm ReorderAI. I work with two helper agents: a <b>forecast agent</b> (demand) and a
+        <b>procurement agent</b> (weather, currency, market prices and news → draft orders for your approval).
         Try one of these:
       </div>
       <div class="suggestions" id="suggestions">
-        <button>Check my stock risks and draft purchase orders.</button>
+        <button>Plan my purchases and draft orders (procurement agent).</button>
+        <button>Which products will sell more than planned next week?</button>
         <button>Which product is the most at risk and why?</button>
         <button>What is the weather like in Sao Paulo this week?</button>
         <button>What if Flour usage goes up to 30 per day?</button>

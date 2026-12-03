@@ -14,16 +14,18 @@ Small and mid-size businesses often discover stock shortages too late. Delayed s
 
 ReorderAI is an AI agent that:
 
-1. **Monitors** external risk signals (currently: live weather at supplier locations)
+1. **Monitors** external risk signals: live weather, the supplier's currency, world market prices
+   and supply-chain news near each supplier
 2. **Compares** them with current inventory
 3. **Predicts** which products are likely to run out
-4. **Drafts risk-scored purchase orders** for a human to approve
+4. **Drafts risk-scored purchase orders** for a human to approve (a procurement agent saves them
+   straight into the dashboard)
 
 The agent never places orders on its own. Every purchase order is marked **AWAITING HUMAN APPROVAL**.
 
 ---
 
-## Current Status (Sprint 0 demo)
+## Current Status
 
 | Feature | Status |
 |---|---|
@@ -39,13 +41,15 @@ The agent never places orders on its own. Every purchase order is marked **AWAIT
 | AI assistant chat inside the dashboard | ✅ Done |
 | iPad / iPhone app view (`/mobile`) with English, Turkish, Arabic and light/dark mode | ✅ Done |
 | Fallback demo script (no LLM needed) | ✅ Done |
-| Demand forecast tool (`forecast_demand`, sample usage history) | ✅ Done |
+| Demand forecast tool (`forecast_demand`) on a sales history CSV (upload your own) | ✅ Done |
 | Accounts: log in / sign up, Google sign-in, admin role, AI message limit | ✅ Done |
 | Order history (every approve / reject / undo saved, CSV download) | ✅ Done |
 | Admin page: users and AI usage | ✅ Done |
-| Forecast agent on real sales data | ⏳ Planned |
-| Procurement agent + PO approval workflow | ⏳ Planned |
-| News, FX and commodity price tools | ⏳ Planned |
+| Forecast agent (multi-agent: sub-agent of the main agent) | ✅ Done |
+| Procurement agent: saves draft orders into the dashboard for approval | ✅ Done |
+| News, FX (currency) and commodity price tools + "Market & demand signals" section | ✅ Done |
+| Automatic backup Gemini model when one model is busy | ✅ Done |
+| Online version on Railway (always on) | ✅ Done |
 | PostgreSQL (Cloud SQL) + SQLAlchemy | ⏳ Planned |
 | FastAPI backend | ⏳ Planned |
 | Deployment on Google Cloud Run | ⏳ Planned |
@@ -55,22 +59,31 @@ The agent never places orders on its own. Every purchase order is marked **AWAIT
 ## How It Works
 
 ```
-                 ┌───────────────────────────┐
-  User  ──────▶  │  reorder_monitor_agent    │  (Gemini via Google ADK)
-                 └─────────────┬─────────────┘
-                               │ calls tools
-          ┌──────────────────┬─┴────────────────┬──────────────────┐
-          ▼                  ▼                  ▼                  ▼
-   get_inventory()   get_weather_risk(city)  calculate_risk(...)  forecast_demand(product)
-   product stock,    7-day forecast →        days of stock left   next 7 days of usage
-   usage, supplier   expected delay days     vs. lead time +      from the last 28 days
-                                             delay → risk level   (weekday average +
-                                             + order qty          trend)
-                               │
-                               ▼
-              Risk table + draft purchase orders
-              (STATUS: AWAITING HUMAN APPROVAL)
+                    ┌─────────────────────────────┐
+  User  ─────────▶  │   reorder_monitor_agent     │  main agent (Gemini via Google ADK)
+                    │   decides who does the work │
+                    └──────┬───────────────┬──────┘
+             demand questions               purchase planning
+                    ▼                               ▼
+          ┌──────────────────┐           ┌────────────────────────┐
+          │  forecast_agent  │           │   procurement_agent    │
+          └────────┬─────────┘           └───────────┬────────────┘
+     get_inventory()                      get_inventory()
+     forecast_demand(product)             get_weather_risk(city)
+       (sales history CSV)                calculate_risk(...)
+                                          get_currency_risk(currency)
+                                          get_commodity_price(category)
+                                          get_supplier_news(city)
+                                          draft_purchase_order(product, qty, reason)
+                                                     │
+                                                     ▼
+                              Draft orders appear in the dashboard
+                              (AWAITING HUMAN APPROVAL → you approve / reject)
 ```
+
+The main agent can also call every tool itself for a quick question ("What is the weather in
+Mumbai?"). In the chat, each tool call is shown with the agent that made it, for example
+`procurement › get_currency_risk("BRL")`.
 
 **Risk rule:**
 
@@ -82,11 +95,28 @@ The agent never places orders on its own. Every purchase order is marked **AWAIT
 
 **Weather delay rule:** rain > 20 mm or wind > 50 km/h → +3 days; rain > 10 mm or wind > 35 km/h → +1 day.
 
-**Demand forecast rule** (`forecast_demand`): for each of the next 7 days, take the average usage on
-the same weekday over the last 4 weeks, then adjust it by half of the trend (last 14 days compared
-with the 14 days before, limited to ±30%). Until real sales data is connected, the 28-day usage
-history is simulated around each product's `daily_usage` (with a weekend pattern), so the forecast
-is a demo of the method. It does not change the risk level, which still uses `daily_usage`.
+**Demand forecast rule** (`forecast_demand`): for each of the next 7 days, take the average units
+sold on the same weekday over the last 4 weeks of the sales history, then adjust it by half of the
+trend (last 14 days compared with the 14 days before, limited to ±30%). It does not change the risk
+level, which still uses `daily_usage`.
+
+**Sales history:** the forecast reads `reorder_agent/sales_history.csv` (a sample export with 90
+days, columns `date,product,units_sold`). An admin can upload the business's own CSV with
+**Upload sales CSV** on the desktop page; it is saved as `data/sales_history.csv` and used instead.
+**Use sample data** goes back to the sample file. A product with no rows falls back to a simulated
+history.
+
+**Market signal rules** (each tool returns a LOW / MEDIUM / HIGH level calculated in Python):
+
+| Tool | Data (free, no key) | Rule |
+|---|---|---|
+| `get_currency_risk` | European Central Bank rates via frankfurter.dev | supplier currency vs USD in 30 days: cost +3% → HIGH, +1% → MEDIUM |
+| `get_commodity_price` | futures prices via Yahoo Finance (coffee, rice, wheat, soybean oil) | price change in 30 days: +8% → HIGH, +3% → MEDIUM |
+| `get_supplier_news` | Google News, last 7 days | supply-chain headlines (shipping, port, cargo, floods, shortages…) near the supplier: 8+ → HIGH, 3+ → MEDIUM |
+
+These signals do not change the stock risk level. The procurement agent uses them to explain its
+drafts and may add up to 20% to the quantity when a price or currency risk is HIGH. Results are
+cached (1 hour; news 30 minutes) so the free services are not called too often.
 
 The math runs in Python, not in the LLM, so the numbers are always correct. Gemini decides which tools to call and writes the final report.
 
@@ -94,10 +124,12 @@ The math runs in Python, not in the LLM, so the numbers are always correct. Gemi
 
 ## Tech Stack
 
-- **Python 3.10+**
-- **Google ADK** (Agent Development Kit)
-- **Gemini** (`gemini-3.6-flash`)
+- **Python 3.11+** (google-adk needs 3.11 or newer)
+- **Google ADK** (Agent Development Kit): one main agent + two sub-agents (`AgentTool`)
+- **Gemini** (`GEMINI_MODEL` in `.env`, with backup models in `GEMINI_FALLBACK_MODELS`)
 - **Open-Meteo API** (free weather + geocoding, no key needed)
+- **frankfurter.dev** (ECB exchange rates), **Yahoo Finance** (commodity prices), **Google News RSS** (news)
+- **Railway** (online version, built from this repo)
 - Planned: FastAPI, Streamlit, PostgreSQL (Cloud SQL), SQLAlchemy, Cloud Run, Secret Manager, Cloud Scheduler, GitHub Actions
 
 ---
@@ -108,7 +140,8 @@ The math runs in Python, not in the LLM, so the numbers are always correct. Gemi
 dream-data-reorderai/
 ├── reorder_agent/
 │   ├── __init__.py        # makes the agent loadable by ADK
-│   ├── agent.py           # inventory, tools and the agent
+│   ├── agent.py           # inventory, 8 tools and the 3 agents (main, forecast, procurement)
+│   ├── sales_history.csv  # sample sales export used by the forecast
 │   └── .env               # your API key (NOT committed)
 ├── web/                   # dashboard (index.html, account.js = login) + iPad/iPhone app view (mobile.html, i18n.js)
 ├── app.py                 # dashboard server: python app.py
@@ -183,8 +216,12 @@ It opens **http://127.0.0.1:8080** in your browser. The dashboard shows:
 - **Risk alerts**: stock and weather warnings
 - **Inventory runway**: days of stock left vs. days until a new order arrives, plus a 7-day rain chart
 - **Draft purchase orders**: approve, reject, undo, download the PO
+- **Market & demand signals**: for every product, sales of the last 14 days + the 7-day forecast,
+  the supplier currency against the USD, the world market price and supply-chain news headlines
 - **What-if simulator**: change stock, usage or delay and see the risk update live
-- **Ask ReorderAI**: chat with the Gemini agent (shows which tools it called)
+- **Ask ReorderAI**: chat with the main agent, which hands work to the forecast agent or the
+  procurement agent (the chat shows every tool call and which agent made it). Drafts from the
+  procurement agent appear in **Draft purchase orders** marked "Drafted by the procurement agent"
 
 The dashboard data does not need Gemini, so it keeps working even when the free AI quota is used up. Only the chat uses Gemini.
 
@@ -205,6 +242,8 @@ It shows ReorderAI as an iOS-style app inside a device frame on a clean "studio"
   next 7 days (coloured bars), the 7-day total, the trend and how long the stock lasts at that pace.
   The numbers come from `forecast_demand()` in Python. The AI assistant can use the same tool
   ("How much coffee will we use next week?").
+- **Market signals** in every product's details: supplier currency, world market price and
+  supply-chain news, each with a Low / Medium / High level.
 - **Order history:** Orders → **Activity** lists every approve, reject and undo with the time, the
   quantity, the value and who did it. **Download CSV** saves it as a spreadsheet. It is saved in
   `data/reorderai.db`, so it survives restarts.
@@ -243,6 +282,17 @@ USD. The pages only convert the numbers they show, using live exchange rates fro
 [open.er-api.com](https://open.er-api.com) (free, no key, cached for 6 hours by `app.py` at
 `GET /api/rates`). If the rate service can't be reached, built-in approximate rates are used and the
 Settings screen says so. A downloaded purchase order shows the chosen currency and the USD amount.
+
+### Online version (Railway)
+
+The app also runs online at **https://reorderai-production.up.railway.app** (works when your laptop
+is off). Railway builds it from this GitHub repo and redeploys after every push to `main`.
+
+- Start command: `python app.py --no-browser`
+- Variables (set in Railway, never in the repo): `HOST=0.0.0.0`, `DATA_DIR=/data` (a Railway volume,
+  so accounts and order history survive restarts), `REQUIRE_LOGIN=1`, `ADMIN_EMAILS`,
+  `GOOGLE_CLIENT_ID`, `SESSION_SECRET`, `GOOGLE_API_KEY`, `GEMINI_MODEL`, `CHAT_DAILY_LIMIT=3`
+- The site address must be in the Google OAuth client's **Authorized JavaScript origins**.
 
 ### Share it from VS Code (public link while your laptop runs it)
 
@@ -310,7 +360,7 @@ Runs the same tools directly (live weather included) and prints the risk report 
 | `pip.exe was blocked` (Windows policy) | Use `python -m pip ...` instead of `pip ...` |
 | `adk` command blocked | Use `python -m google.adk.cli web` instead of `adk web` |
 | `404 NOT_FOUND ... model is no longer available` | Change `model=` in `agent.py` to a current model from AI Studio |
-| `503 UNAVAILABLE ... high demand` | Gemini is busy. Wait a bit, then send `Continue` in the same session, or switch to another flash model |
+| `503 UNAVAILABLE ... high demand` | Gemini is busy. The app already tries the backup models in `GEMINI_FALLBACK_MODELS`; if all are busy, wait a few minutes |
 | `429 RESOURCE_EXHAUSTED` (free daily limit) | Add `GEMINI_MODEL=gemini-3.8-flash` (or another model) to `reorder_agent/.env` and restart |
 | Chat keeps loading forever after restarting the server | Close the old tab and open http://127.0.0.1:8000 again (sessions reset on restart) |
 
@@ -318,7 +368,6 @@ Runs the same tools directly (live weather included) and prints the risk report 
 
 ## Roadmap
 
-- **Sprint 1:** Move inventory to PostgreSQL (Cloud SQL) with SQLAlchemy; add news and FX tools
-- **Sprint 2:** Forecast agent on real sales data (the `forecast_demand` tool already works on sample history)
-- **Sprint 3:** Procurement agent and PO approval workflow (approve / reject)
-- **Sprint 4:** FastAPI backend, user login, deploy on Cloud Run with Secret Manager and Cloud Scheduler, CI with GitHub Actions
+- ✅ News, FX and commodity tools · forecast agent · procurement agent with dashboard approval
+- **Next:** move inventory and sales to PostgreSQL with SQLAlchemy (Railway or Cloud SQL)
+- **Later:** FastAPI backend, deploy on Cloud Run with Secret Manager and Cloud Scheduler, CI with GitHub Actions
