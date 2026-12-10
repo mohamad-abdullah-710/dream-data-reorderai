@@ -50,9 +50,10 @@ The agent never places orders on its own. Every purchase order is marked **AWAIT
 | News, FX (currency) and commodity price tools + "Market & demand signals" section | ✅ Done |
 | Automatic backup Gemini model when one model is busy | ✅ Done |
 | Online version on Railway (always on) | ✅ Done |
-| PostgreSQL (Cloud SQL) + SQLAlchemy | ⏳ Planned |
-| FastAPI backend | ⏳ Planned |
-| Deployment on Google Cloud Run | ⏳ Planned |
+| Zero-usage handling + input checks in the risk math (by Kaan, PR #1) | ✅ Done |
+| Automated tests (`pytest`) + GitHub Actions on Ubuntu and Windows | ✅ Done |
+
+The app is complete for the course. Ideas for **future work** are in the [Roadmap](#roadmap).
 
 ---
 
@@ -130,7 +131,7 @@ The math runs in Python, not in the LLM, so the numbers are always correct. Gemi
 - **Open-Meteo API** (free weather + geocoding, no key needed)
 - **frankfurter.dev** (ECB exchange rates), **Yahoo Finance** (commodity prices), **Google News RSS** (news)
 - **Railway** (online version, built from this repo)
-- Planned: FastAPI, Streamlit, PostgreSQL (Cloud SQL), SQLAlchemy, Cloud Run, Secret Manager, Cloud Scheduler, GitHub Actions
+- **pytest** + **GitHub Actions** (automated tests on every push)
 
 ---
 
@@ -147,6 +148,8 @@ dream-data-reorderai/
 ├── app.py                 # dashboard server: python app.py
 ├── auth.py                # accounts (sign up, log in, Google), order history, admin user list
 ├── demo.py                # fallback demo: runs the tools without Gemini
+├── tests/                 # automated tests (risk math, tools, drafts, forecast), no AI needed
+├── .github/workflows/     # GitHub Actions: runs the tests on every push
 ├── .env.example           # template for the .env file
 ├── requirements.txt
 ├── .gitignore
@@ -351,6 +354,17 @@ python demo.py
 
 Runs the same tools directly (live weather included) and prints the risk report and draft purchase orders in the terminal.
 
+### Run the tests
+
+```bash
+python -m pip install pytest
+python -m pytest -q
+```
+
+The tests check the risk math, the weather delay rules, the forecast, the sales CSV reader,
+the currency risk (with fake rates) and that draft orders always wait for human approval.
+They need no API key and no internet. GitHub Actions runs them on every push.
+
 ---
 
 ## Troubleshooting
@@ -368,6 +382,8 @@ Runs the same tools directly (live weather included) and prints the risk report 
 
 ## Roadmap
 
-- ✅ News, FX and commodity tools · forecast agent · procurement agent with dashboard approval
-- **Next:** move inventory and sales to PostgreSQL with SQLAlchemy (Railway or Cloud SQL)
-- **Later:** FastAPI backend, deploy on Cloud Run with Secret Manager and Cloud Scheduler, CI with GitHub Actions
+Everything planned for the course is done. Possible future work:
+
+- Store inventory and sales in PostgreSQL with SQLAlchemy instead of the sample data
+- FastAPI backend
+- Deploy on Google Cloud Run with Secret Manager and Cloud Scheduler (today it runs on Railway)
