@@ -51,6 +51,7 @@ The agent never places orders on its own. Every purchase order is marked **AWAIT
 | Automatic backup Gemini model when one model is busy | ✅ Done |
 | Online version on Railway (always on) | ✅ Done |
 | Zero-usage handling + input checks in the risk math (by Kaan, PR #1) | ✅ Done |
+| Clear errors for bad requests and too-big uploads (by Izzettin, PR #2) | ✅ Done |
 | Automated tests (`pytest`) + GitHub Actions on Ubuntu and Windows | ✅ Done |
 
 The app is complete for the course. Ideas for **future work** are in the [Roadmap](#roadmap).
