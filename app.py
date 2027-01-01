@@ -67,6 +67,8 @@ CHAT_ENABLED = os.getenv("DISABLE_CHAT", "").strip() not in ("1", "true", "yes")
 APP_NAME = "reorderai"
 USER_ID = "demo-user"
 CACHE_SECONDS = 600
+MAX_BODY_BYTES = 2_000_000     # biggest request accepted
+MAX_DISCARD_BYTES = 20_000_000  # bigger than this: hang up instead of reading it all
 
 # ---------------------------------------------------------------
 # Accounts (sign up / log in / Google) live in auth.py. They are only used when
@@ -443,14 +445,39 @@ class Handler(BaseHTTPRequestHandler):
             "chat_left": auth.chat_left(user) if limited else None,
         }
 
-    def _body(self) -> dict:
-        length = int(self.headers.get("Content-Length") or 0)
-        if not length or length > 2_000_000:
+    def _body(self):
+        """The JSON object sent by the page ({} if nothing was sent).
+        A bad request gets an error answer here, and None is returned."""
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if length < 0:
+            self.close_connection = True  # we cannot know where the next request starts
+            self._json({"error": "bad input"}, 400)
+            return None
+        if length > MAX_BODY_BYTES:
+            # Read and throw away the data first: a browser that is still sending would
+            # otherwise see a broken connection instead of this error.
+            self.close_connection = True
+            left = min(length, MAX_DISCARD_BYTES)
+            while left > 0:
+                chunk = self.rfile.read(min(left, 65536))
+                if not chunk:
+                    break
+                left -= len(chunk)
+            self._json({"error": "empty_or_too_big"}, 413)
+            return None
+        if not length:
             return {}
         try:
-            return json.loads(self.rfile.read(length).decode("utf-8"))
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
         except ValueError:
-            return {}
+            body = None
+        if not isinstance(body, dict):
+            self._json({"error": "bad input"}, 400)
+            return None
+        return body
 
     def _logged_in_response(self, user):
         cookie = self._cookie(auth.make_session(user), auth.SESSION_DAYS * 86400)
@@ -505,6 +532,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = self.path.split("?")[0]
         body = self._body()
+        if body is None:
+            return None  # the error was already sent
 
         if path == "/api/simulate":
             try:
